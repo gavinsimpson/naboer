@@ -39,3 +39,7 @@ Groups are identified by the combination of the selected columns. Select
 all relevant levels, for example \code{group = c(region, site)}, for nested groups.
 Groups never cross independent domains defined by \code{.by}.
 }
+\examples{
+x <- data.frame(site = rep(letters[1:3], each = 2))
+assessment_indices(group_folds(x, group = site))
+}

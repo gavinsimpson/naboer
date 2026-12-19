@@ -30,3 +30,10 @@ Only requested folds are expanded.
 The \code{omitted} role denotes omission-only observations; these can be dependence
 buffers, unavailable future observations, or other exclusions.
 }
+\examples{
+\dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+ggplot2::autoplot(f, folds = c(1, 3), data = x)
+\dontshow{\}) # examplesIf}
+}

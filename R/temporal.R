@@ -16,6 +16,10 @@
 #'   ambiguous or nonexistent local times; both default to `"error"`.
 #' @return A temporal span specification.
 #' @export
+#' @examples
+#' time_span(2, "days")
+#' time_span(1, "months", "calendar")
+#' time_span(3, "observations")
 time_span <- function(n, unit = "seconds", type = "elapsed",
                       ambiguous = "error", nonexistent = "error") {
   if (!is.numeric(n) || length(n) != 1L || is.na(n) || !is.finite(n) || n < 0) {
@@ -66,6 +70,10 @@ time_span <- function(n, unit = "seconds", type = "elapsed",
 #' @param before,after Temporal spans made with [time_span()].
 #' @return A temporal window specification.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' w <- temporal_window(before = time_span(2), after = time_span(0))
+#' omission_indices(neighbourhoods(x, index = time, temporal = w), 3)
 temporal_window <- function(before, after = before) {
   temporal_check_span(before, "before")
   temporal_check_span(after, "after")
@@ -323,6 +331,9 @@ temporal_membership <- function(ctx, window, within = NULL) {
 #' @param seed Optional local random seed.
 #' @return A `naboer_folds` object.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' assessment_indices(temporal_folds(x, time_span(2), index = time))
 temporal_folds <- function(data, size, index = NULL, key = NULL, .by = NULL,
                            id = NULL, origin = NULL, within = NULL, v = NULL,
                            balance = TRUE, seed = NULL) {
@@ -574,6 +585,13 @@ elapsed_forecast_origins <- function(x, values, initial, step, gap, horizon) {
 #'   least one assessment and one training observation in each domain.
 #' @return A `naboer_folds` object. Generated empty assessment windows are skipped.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- forecast_folds(x, index = time, initial = time_span(2),
+#'   gap = time_span(1), horizon = time_span(1))
+#' tibble::as_tibble(f)
+#' analysis_indices(f, 1)
+#' assessment_indices(f, 1)
 forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
                            gap = NULL, window = c("expanding", "sliding"),
                            lookback = NULL, origins = NULL, index = NULL,

@@ -15,6 +15,9 @@
 #' @param id Optional unique observation identifier column.
 #' @return A `naboer_folds` object.
 #' @export
+#' @examples
+#' x <- data.frame(site = rep(letters[1:3], each = 2))
+#' assessment_indices(group_folds(x, group = site))
 group_folds <- function(data, group, v = NULL, balance = TRUE, seed = NULL,
                         .by = NULL, id = NULL) {
   ctx <- prepare_data(data, by = rlang::enquo(.by), id = rlang::enquo(id))
@@ -42,6 +45,10 @@ group_folds <- function(data, group, v = NULL, balance = TRUE, seed = NULL,
 #' @param standardise Standardise numeric predictors before clustering.
 #' @param v Number of k-means clusters, or folds of whole existing strata.
 #' @export
+#' @return A `naboer_folds` object with one fold per group of observations.
+#' @examples
+#' x <- data.frame(rain = c(2, 3, 4, 12, 13, 14))
+#' assessment_indices(environmental_folds(x, rain, v = 2, seed = 10))
 environmental_folds <- function(data, predictors = NULL, v = NULL,
                                 strata = NULL, standardise = TRUE,
                                 balance = TRUE, seed = NULL,
@@ -138,6 +145,11 @@ environmental_folds <- function(data, predictors = NULL, v = NULL,
 #' @param radius Inclusive patristic distance threshold.
 #' @return A phylogenetic window specification for [neighbourhoods()].
 #' @export
+#' @examplesIf requireNamespace("ape", quietly = TRUE)
+#' tree <- ape::read.tree(text = "((a:1,b:1):2,(c:1,d:1):2);")
+#' x <- data.frame(species = letters[1:4])
+#' w <- phylogenetic_window(tree, species, radius = 2)
+#' omission_indices(neighbourhoods(x, phylogenetic = w), 1)
 phylogenetic_window <- function(tree, taxon, radius) {
   validate_tree(tree)
   if (!is.numeric(radius) || length(radius) != 1L || is.na(radius) ||
@@ -164,6 +176,11 @@ phylogenetic_window <- function(tree, taxon, radius) {
 #' @param height Maximum complete-linkage cluster height.
 #' @param clades A list of nodes or complete sets of descendant tip labels.
 #' @export
+#' @return A `naboer_folds` object with one fold per group of observations.
+#' @examplesIf requireNamespace("ape", quietly = TRUE)
+#' tree <- ape::read.tree(text = "((a:1,b:1):2,(c:1,d:1):2);")
+#' x <- data.frame(species = letters[1:4])
+#' assessment_indices(phylogenetic_folds(x, tree, species, v = 2))
 phylogenetic_folds <- function(data, tree, taxon, v = NULL, height = NULL,
                                clades = NULL, .by = NULL, id = NULL) {
   ctx <- prepare_data(data, by = rlang::enquo(.by), id = rlang::enquo(id))

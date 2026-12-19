@@ -35,3 +35,8 @@ Numeric time indices are interpreted in seconds. Tsibble year-week,
 year-month and year-quarter indices use the first date of each period for
 elapsed and calendar arithmetic; source index columns are preserved.
 }
+\examples{
+time_span(2, "days")
+time_span(1, "months", "calendar")
+time_span(3, "observations")
+}

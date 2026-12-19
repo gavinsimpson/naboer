@@ -15,3 +15,7 @@ validate_folds(x)
 \description{
 Validate fold membership
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+validate_folds(loo_folds(x))
+}

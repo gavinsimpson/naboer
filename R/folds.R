@@ -53,6 +53,9 @@ new_folds <- function(ctx, assessment, omission, spec = list()) {
 #' @param x A `naboer_folds` object.
 #' @return `x`, invisibly, or a structured error.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' validate_folds(loo_folds(x))
 validate_folds <- function(x) {
   checked_fold_sizes(x)
   invisible(x)
@@ -110,6 +113,9 @@ checked_fold_sizes <- function(x, packing = FALSE) {
 #' @inheritParams custom_folds
 #' @return A compact `naboer_folds` object.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' assessment_indices(loo_folds(x), 3)
 loo_folds <- function(data, .by = NULL, id = NULL) {
   ctx <- prepare_data(data, by = rlang::enquo(.by), id = rlang::enquo(id))
   new_folds(ctx, point_index(ctx$n), point_index(ctx$n), list(strategy = "leave-one-out"))
@@ -126,6 +132,9 @@ loo_folds <- function(data, .by = NULL, id = NULL) {
 #'   across the requested `v` folds.
 #' @return A compact `naboer_folds` object.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' assessment_indices(vfold_folds(x, v = 3, seed = 12))
 vfold_folds <- function(data, v = 10L, group = NULL, balance = TRUE, seed = NULL,
                         .by = NULL, id = NULL) {
   if (is.null(v)) abort_naboer("`v` must be a whole number >= 2.")
@@ -191,6 +200,10 @@ group_folds_from_blocks <- function(ctx, block, v = NULL, balance = TRUE, seed =
 #' @return A tibble in the exact order used by exported indices. For cubbles,
 #'   `attr(result, "naboer_source")` maps observations to source rows.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+#' fold_data(f, x)[assessment_indices(f, 3)[[1]], ]
 fold_data <- function(x, data) {
   ctx <- prepare_fold_context(x, data)
   out <- ctx$data
@@ -237,6 +250,12 @@ fold_selection <- function(x, folds) {
 #' @param folds Optional integer vector selecting folds. Defaults to all folds.
 #' @return A list of integer vectors. Expanding all large folds can use substantial memory.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+#' assessment_indices(f, 3)
+#' omission_indices(f, 3)
+#' analysis_indices(f, 3)
 assessment_indices <- function(x, folds = NULL) {
   lapply(fold_selection(x, folds), function(i) sort(index_get(x$assessment, i)))
 }

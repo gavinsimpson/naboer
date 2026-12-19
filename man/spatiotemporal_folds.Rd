@@ -63,3 +63,11 @@ A \code{naboer_folds} object.
 \description{
 Construct spatiotemporal block folds
 }
+\examples{
+\dontshow{if (requireNamespace("sf", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+d <- sf::st_as_sf(data.frame(x = c(0, 1, 5, 6), y = 0, t = 1:4),
+  coords = c("x", "y"), crs = 3857)
+f <- spatiotemporal_folds(d, units::set_units(3, "m"), time_span(2), index = t)
+assessment_indices(f)
+\dontshow{\}) # examplesIf}
+}

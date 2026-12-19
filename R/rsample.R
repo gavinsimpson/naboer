@@ -26,6 +26,13 @@
 #' @return `as_rset()` returns an rsample manual rset; `from_rset()` returns
 #'   a `naboer_folds` object.
 #' @export
+#' @examplesIf requireNamespace("rsample", quietly = TRUE)
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+#' r <- as_rset(f, x)
+#' rsample::analysis(r$splits[[3]])
+#' rsample::assessment(r$splits[[3]])
+#' omission_indices(from_rset(r), 3)
 as_rset <- function(x, data, max_bytes = getOption("naboer.max_bytes", 1024^3)) {
   need_package("rsample")
   validate_folds(x)

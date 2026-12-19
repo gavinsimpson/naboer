@@ -44,3 +44,7 @@ A \code{naboer_folds} object.
 \description{
 Construct contiguous temporal blocks
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+assessment_indices(temporal_folds(x, time_span(2), index = time))
+}

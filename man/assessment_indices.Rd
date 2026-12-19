@@ -23,3 +23,10 @@ A list of integer vectors. Expanding all large folds can use substantial memory.
 \description{
 Retrieve observation indices for folds
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+assessment_indices(f, 3)
+omission_indices(f, 3)
+analysis_indices(f, 3)
+}

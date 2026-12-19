@@ -37,6 +37,10 @@ index_frequency <- function(x, n) {
 #'   training cut-off and `domain` identifies the group by order of first
 #'   appearance in the data.
 #' @exportS3Method tibble::as_tibble
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+#' tibble::as_tibble(f, folds = 3, membership = TRUE)
 as_tibble.naboer_folds <- function(x, ..., folds = NULL, membership = FALSE,
                                    .rows = NULL, .name_repair = "check_unique") {
   rlang::check_dots_empty()
@@ -67,6 +71,10 @@ as_tibble.naboer_folds <- function(x, ..., folds = NULL, membership = FALSE,
 #'   `buffer_size` counts omission-only observations, including forecasting
 #'   exclusions outside the assessment horizon or training window.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+#' summary(f)$omission_size
 summary.naboer_folds <- function(object, ...) {
   rlang::check_dots_empty()
   aa <- index_sizes(object$assessment)
@@ -108,6 +116,10 @@ print.naboer_folds <- function(x, ...) {
 #'   original row order.
 #' @return A ggplot object.
 #' @exportS3Method ggplot2::autoplot
+#' @examplesIf requireNamespace("ggplot2", quietly = TRUE)
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+#' ggplot2::autoplot(f, folds = c(1, 3), data = x)
 autoplot.naboer_folds <- function(object, folds = 1L, ..., data = NULL, view = c("auto", "time")) {
   view <- match.arg(view)
   need_package("ggplot2")

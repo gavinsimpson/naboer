@@ -37,6 +37,9 @@ With \code{FALSE}, shuffle the groups and balance their number instead.}
 
 \item{id}{Optional unique observation identifier column.}
 }
+\value{
+A \code{naboer_folds} object with one fold per group of observations.
+}
 \description{
 Select numeric predictors for k-means clustering, or supply existing strata.
 Clustering is performed separately in each independent domain. Standardising
@@ -45,4 +48,8 @@ are reported and excluded within each domain.
 For clustering, \code{v} is the number of clusters per domain, and each cluster
 forms one holdout. Clusters can have unequal sizes. \code{balance} only affects
 allocation of preexisting \code{strata}, not k-means clustering.
+}
+\examples{
+x <- data.frame(rain = c(2, 3, 4, 12, 13, 14))
+assessment_indices(environmental_folds(x, rain, v = 2, seed = 10))
 }

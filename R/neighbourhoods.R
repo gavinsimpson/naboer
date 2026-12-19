@@ -16,6 +16,11 @@
 #'   spatiotemporal searches.
 #' @return A compact `naboer_folds` object.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+#' assessment_indices(f, 3)
+#' omission_indices(f, 3)
 neighbourhoods <- function(data, spatial = NULL, temporal = NULL, phylogenetic = NULL,
                            combine = NULL, key = NULL, index = NULL, .by = NULL,
                            within = NULL, id = NULL) {
@@ -71,6 +76,12 @@ neighborhoods <- neighbourhoods
 #'   and temporal index for buffer construction.
 #' @return A `naboer_folds` object with expanded omission membership.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- buffer_folds(loo_folds(x), x, index = time,
+#'   temporal = temporal_window(time_span(1)))
+#' assessment_indices(f, 3)
+#' omission_indices(f, 3)
 buffer_folds <- function(x, data, spatial = NULL, temporal = NULL, phylogenetic = NULL,
                          combine = NULL, key = NULL, index = NULL, within = NULL) {
   validate_folds(x)

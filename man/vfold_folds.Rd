@@ -46,3 +46,7 @@ Random V-fold cross-validation
 V-fold schedule within each domain. Every observation is assessed once
 across the requested \code{v} folds.
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+assessment_indices(vfold_folds(x, v = 3, seed = 12))
+}

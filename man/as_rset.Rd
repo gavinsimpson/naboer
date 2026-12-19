@@ -43,3 +43,13 @@ independent domains and observation identifiers. Import restores it unless
 explicit tidy selections override it. External rsets can supply these
 selections directly.
 }
+\examples{
+\dontshow{if (requireNamespace("rsample", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+r <- as_rset(f, x)
+rsample::analysis(r$splits[[3]])
+rsample::assessment(r$splits[[3]])
+omission_indices(from_rset(r), 3)
+\dontshow{\}) # examplesIf}
+}

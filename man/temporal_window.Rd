@@ -16,3 +16,8 @@ A temporal window specification.
 Window boundaries are inclusive. Elapsed windows compare the time difference
 to the requested span, allowing for floating-point roundoff at the boundary.
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+w <- temporal_window(before = time_span(2), after = time_span(0))
+omission_indices(neighbourhoods(x, index = time, temporal = w), 3)
+}

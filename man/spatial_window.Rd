@@ -22,3 +22,11 @@ The current sf spherical/ellipsoidal setting is respected and never changed.
 Distances use stored coordinates without implicit precision rounding. To use
 rounded coordinates, transform them explicitly before constructing folds.
 }
+\examples{
+\dontshow{if (requireNamespace("sf", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+d <- sf::st_as_sf(data.frame(x = c(0, 1, 5, 6), y = 0, t = 1:4),
+  coords = c("x", "y"), crs = 3857)
+w <- spatial_window(units::set_units(1, "m"))
+omission_indices(neighbourhoods(d, spatial = w), 1)
+\dontshow{\}) # examplesIf}
+}

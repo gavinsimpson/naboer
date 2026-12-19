@@ -31,3 +31,8 @@ and the geometry gets a unique name. Use \code{attr(result, "sf_column")} to
 find the active geometry column. If other columns share a name but have
 different values, rename one of them before constructing folds.
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+fold_data(f, x)[assessment_indices(f, 3)[[1]], ]
+}

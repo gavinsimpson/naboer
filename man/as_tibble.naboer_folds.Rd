@@ -36,3 +36,8 @@ appearance in the data.
 \description{
 Inspect folds as a tibble
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+tibble::as_tibble(f, folds = 3, membership = TRUE)
+}

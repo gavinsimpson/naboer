@@ -58,3 +58,9 @@ Multiple windows require explicit union or intersection. Series keys identify
 observations; \code{.by} prevents dependence across independent domains.
 \code{neighborhoods()} is the US English spelling of this function.
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+assessment_indices(f, 3)
+omission_indices(f, 3)
+}

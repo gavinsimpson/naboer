@@ -11,6 +11,11 @@
 #'   `units::set_units(5, "km")`.
 #' @return A spatial window specification.
 #' @export
+#' @examplesIf requireNamespace("sf", quietly = TRUE)
+#' d <- sf::st_as_sf(data.frame(x = c(0, 1, 5, 6), y = 0, t = 1:4),
+#'   coords = c("x", "y"), crs = 3857)
+#' w <- spatial_window(units::set_units(1, "m"))
+#' omission_indices(neighbourhoods(d, spatial = w), 1)
 spatial_window <- function(radius) {
   if (!inherits(radius, "units") || length(radius) != 1L ||
     !is.finite(as.numeric(radius)) || as.numeric(radius) < 0) {
@@ -222,6 +227,10 @@ spatial_membership <- function(ctx, window) {
 #'   independent domains, and observation identifiers.
 #' @return A `naboer_folds` object.
 #' @export
+#' @examplesIf requireNamespace("sf", quietly = TRUE)
+#' d <- sf::st_as_sf(data.frame(x = c(0, 1, 5, 6), y = 0, t = 1:4),
+#'   coords = c("x", "y"), crs = 3857)
+#' assessment_indices(spatial_folds(d, units::set_units(3, "m"), origin = c(-1, -1)))
 spatial_folds <- function(data, size = NULL, shape = c("square", "hexagonal"),
                           regions = NULL, assignment = NULL, origin = NULL,
                           grid_crs = NULL, v = NULL, balance = TRUE, seed = NULL,
@@ -398,6 +407,11 @@ spatial_square_blocks <- function(geom, width, origin) {
 #'   `"domain"` so temporal blocks align across sites.
 #' @return A `naboer_folds` object.
 #' @export
+#' @examplesIf requireNamespace("sf", quietly = TRUE)
+#' d <- sf::st_as_sf(data.frame(x = c(0, 1, 5, 6), y = 0, t = 1:4),
+#'   coords = c("x", "y"), crs = 3857)
+#' f <- spatiotemporal_folds(d, units::set_units(3, "m"), time_span(2), index = t)
+#' assessment_indices(f)
 spatiotemporal_folds <- function(data, spatial_size = NULL, temporal_size = NULL,
                                  mode = c("crossed", "space", "time"),
                                  shape = c("square", "hexagonal"), regions = NULL,

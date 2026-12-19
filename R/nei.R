@@ -42,6 +42,12 @@
 #'   unfolded observations returned by [fold_data()].
 #' @return A plain list with `a`, `ma`, `d`, `md`, and optional settings.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+#' assessment_indices(f, 3)
+#' omission_indices(f, 3)
+#' as_nei(f, data = x)
 as_nei <- function(x, sample = NULL, jackknife = NULL,
                    max_bytes = getOption("naboer.max_bytes", 1024^3), data = NULL) {
   sizes <- checked_fold_sizes(x, packing = TRUE)
@@ -101,6 +107,10 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
 #' @param n Number of observations; required for checking upper bounds.
 #' @return `x`, invisibly, or a structured error.
 #' @export
+#' @examples
+#' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+#' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+#' validate_nei(as_nei(f), nrow(x))
 validate_nei <- function(x, n) {
   validate_nei_version(x, n, nei_mgcv_version())
 }

@@ -57,3 +57,11 @@ Skip the gap, then score observations up to and including the end of the
 horizon. Other groups can still supply later observations. Use a shared
 origin for series you need to forecast at the same time.
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- forecast_folds(x, index = time, initial = time_span(2),
+  gap = time_span(1), horizon = time_span(1))
+tibble::as_tibble(f)
+analysis_indices(f, 1)
+assessment_indices(f, 1)
+}

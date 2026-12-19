@@ -23,3 +23,7 @@ A compact \code{naboer_folds} object.
 \description{
 Leave-one-observation-out folds
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+assessment_indices(loo_folds(x), 3)
+}

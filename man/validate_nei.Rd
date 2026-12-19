@@ -21,3 +21,8 @@ the folds in observation order. Omit \code{sample} when using all folds.
 \code{\link[=as_nei]{as_nei()}} makes these adjustments when exporting a fold object.
 This function checks an existing list without changing it.
 }
+\examples{
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+validate_nei(as_nei(f), nrow(x))
+}

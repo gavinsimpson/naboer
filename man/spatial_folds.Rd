@@ -61,3 +61,10 @@ local azimuthal equidistant projection centred on the data bounding box unless
 \code{grid_crs} is supplied. Grids use horizontal coordinates only. Transform
 geocentric coordinates before use. See \code{\link[=spatial_window]{spatial_window()}}.
 }
+\examples{
+\dontshow{if (requireNamespace("sf", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+d <- sf::st_as_sf(data.frame(x = c(0, 1, 5, 6), y = 0, t = 1:4),
+  coords = c("x", "y"), crs = 3857)
+assessment_indices(spatial_folds(d, units::set_units(3, "m"), origin = c(-1, -1)))
+\dontshow{\}) # examplesIf}
+}

@@ -23,3 +23,11 @@ use the taxa in each domain. Clustering uses all observed taxa. The
 \code{naboer.max_bytes} estimate includes the pruned tree's internal nodes
 and two tip matrices. Temporary copies can require additional memory.
 }
+\examples{
+\dontshow{if (requireNamespace("ape", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+tree <- ape::read.tree(text = "((a:1,b:1):2,(c:1,d:1):2);")
+x <- data.frame(species = letters[1:4])
+w <- phylogenetic_window(tree, species, radius = 2)
+omission_indices(neighbourhoods(x, phylogenetic = w), 1)
+\dontshow{\}) # examplesIf}
+}
