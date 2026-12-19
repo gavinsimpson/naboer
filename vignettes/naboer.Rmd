@@ -11,6 +11,13 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
+How smooth a curve would you use to estimate the water level in the middle
+of a five-year gap in the record? To mimic that prediction task, leave out
+the year to be predicted and the two years on either side, then score the
+prediction for the middle year.
+
+## Fit a model with mgcv
+
 ```{r packages, message=FALSE}
 library("naboer")
 library("tibble")
@@ -23,16 +30,6 @@ if (have_gratia) {
   library("ggplot2")
 }
 ```
-
-naboer builds the `nei` argument that mgcv uses to select smoothness by
-neighbourhood cross-validation (NCV) or its quadratic variant (QNCV).
-
-## Fit a model with mgcv
-
-How smooth a curve would you use to estimate the water level in the middle
-of a five-year gap in the record? To mimic that prediction task, leave out
-the year to be predicted and the two years on either side, then score the
-prediction for the middle year.
 
 R includes annual measurements of Lake Huron water levels from 1875 to 1972.
 Use the calendar year as the model predictor and the start of each year
@@ -54,7 +51,8 @@ the neighbours that are available.
 
 ```{r lake-folds}
 lake_folds <- neighbourhoods(lake,
-  index = date, temporal = temporal_window(time_span(2, "years", type = "calendar"))
+  id = year, index = date,
+  temporal = temporal_window(time_span(2, "years", type = "calendar"))
 )
 ```
 
@@ -69,16 +67,23 @@ lake$year[assessment_indices(lake_folds, folds = target)[[1]]]
 lake$year[omission_indices(lake_folds, folds = target)[[1]]]
 ```
 
-The exported indices refer to rows of `lake`, the data used to construct the
-folds. Use that same table to fit the model. If you change the observations
-or their order, rebuild the folds before fitting.
+We score all 98 years. At the ends of the record we have fewer years to leave
+out. To score only complete five-year gaps, restrict the targets to 1877
+through 1970. That changes the prediction task by excluding the years at
+either end.
+
+Use `as_nei()` to tell mgcv which rows to leave out and which to score.
+Pass the result to `gam()` as `nei` and set `method = "NCV"` to choose
+smoothness by neighbourhood cross-validation. The same folds work for its
+quadratic variant, `method = "QNCV"`.
+
+Keep the rows in the same order when you fit the model. We specified
+`id = year`, so `as_nei()` can check the years against the modelling data.
+If you change the observations, rebuild the folds.
 
 ```{r lake-nei}
-lake_nei <- as_nei(lake_folds)
+lake_nei <- as_nei(lake_folds, data = lake)
 ```
-
-Fit water level as a smooth function of year. Supply `nei` and
-`method = "NCV"` to `gam()` to choose smoothness using the five-year windows.
 
 ```{r lake-ncv}
 lake_ncv <- gam(level ~ s(year, k = 20),
@@ -212,26 +217,15 @@ same fold. When forecasting, observations from other domains, including later
 observations, can remain available for fitting. Define domains according to
 which information would actually be available when making the prediction.
 
-## Read the exported indices
+## Use the folds with mgcv
 
-To see how larger omissions are represented, export the original two-fold
-design.
+The [fold diagrams](fold-designs.html#what-nei-tells-mgcv) show how mgcv
+reads the row numbers in `nei`. Each time you assess a row, its score
+contributes to the criterion. Rows assessed more than once get more weight.
 
-```{r export-indices}
-as_nei(folds)
-```
-
-The vector `a` lists the omitted row numbers for each fold in turn, and `ma`
-marks where each fold ends in that vector. Here `ma` is `c(3, 6)`, so the first
-fold uses positions 1 to 3 and the second uses positions 4 to 6. The pair
-`d` and `md` works the same way for assessment. If a row is assessed in several
-folds, each assessment contributes to the criterion without automatic
-reweighting.
-
-`as_nei(folds, data = model_data)` checks the row count when you supply
-modelling data. Keep the observations in the order used to build the folds.
-Export for mgcv requires at least two folds. You can inspect a single fold
-in naboer or use its row indices for a separate refit.
+Without an explicit `id`, `as_nei(folds, data = x)` checks only the row
+count. You need at least two folds to fit with mgcv. For a single fold,
+use the row numbers to fit and score the model yourself.
 
 ### Sample folds in bam
 
@@ -294,6 +288,10 @@ datasets. At each value it keeps the basis and penalty fixed across refits.
 The columns `exact_best_sp`, `NCV_best_sp` and `QNCV_best_sp` show which of
 the three values gives the smallest score for each method. A finer search
 could choose a different value. [Approximation script](https://github.com/gavinsimpson/naboer/blob/main/benchmarks/approximation.R).
+
+With 120 observations, both methods chose the same value as exact refits in
+all 24 Gaussian comparisons (three datasets and eight window sizes). For the
+Poisson models, NCV agreed in 23 of 24 comparisons and QNCV in 18 of 24.
 
 For 120 observations, seed 20261017 and a smoothing parameter of 0.2, relative
 differences in the Gaussian scores were below `1e-12`. In the Poisson example,
