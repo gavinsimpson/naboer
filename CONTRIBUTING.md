@@ -26,3 +26,8 @@ change the caller's RNG for an explicit seed, or reinterpret keys as independenc
 Release notes classify new capabilities under New features, changes to existing
 behaviour under User visible changes, and corrections under Bug fixes. Amend an
 existing unreleased feature entry when completing it; record each change once.
+
+## Preparing a release
+
+Use the [release checklist](tools/RELEASE.md) and record results against the
+revision tested in [the validation log](tools/VALIDATION.md).
