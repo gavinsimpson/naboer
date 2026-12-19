@@ -58,5 +58,6 @@ are assigned to the first region in deterministic grid/region order. Features
 intersecting several blocks are also assigned to the first intersected block.
 Assignments use the original observation geometries. Geographic grids use a
 local azimuthal equidistant projection centred on the data bounding box unless
-\code{grid_crs} is supplied.
+\code{grid_crs} is supplied. Grids use horizontal coordinates only. Transform
+geocentric coordinates before use. See \code{\link[=spatial_window]{spatial_window()}}.
 }

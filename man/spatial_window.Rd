@@ -15,6 +15,9 @@ A spatial window specification.
 }
 \description{
 Distances are measured between the original geometries, including polygons.
+Distances and grids use the horizontal coordinates only. Projected Z
+(height) and M (measure) values stay in the data but do not affect folds.
+Transform geocentric coordinates to a projected or geographic CRS first.
 The current sf spherical/ellipsoidal setting is respected and never changed.
 Distances use stored coordinates without implicit precision rounding. To use
 rounded coordinates, transform them explicitly before constructing folds.

@@ -1,6 +1,9 @@
 #' Specify a spatial neighbourhood
 #'
 #' Distances are measured between the original geometries, including polygons.
+#' Distances and grids use the horizontal coordinates only. Projected Z
+#' (height) and M (measure) values stay in the data but do not affect folds.
+#' Transform geocentric coordinates to a projected or geographic CRS first.
 #' The current sf spherical/ellipsoidal setting is respected and never changed.
 #' Distances use stored coordinates without implicit precision rounding. To use
 #' rounded coordinates, transform them explicitly before constructing folds.
@@ -25,6 +28,16 @@ geometry_columns <- function(data) {
   if (length(active) == 1L && active %in% cols) active else cols
 }
 
+check_spatial_crs <- function(crs) {
+  if (is.na(crs)) {
+    abort_naboer("Spatial operations require a declared CRS. Set it with sf::st_set_crs().", "geometry")
+  }
+  if (grepl("geocentricX", crs$wkt, fixed = TRUE) ||
+      grepl("+proj=geocent", crs$proj4string, fixed = TRUE)) {
+    abort_naboer("Transform geocentric coordinates to a projected or geographic CRS with sf::st_transform().", "geometry")
+  }
+}
+
 spatial_geometry <- function(ctx) {
   need_package("sf")
   cols <- geometry_columns(ctx$data)
@@ -36,9 +49,8 @@ spatial_geometry <- function(ctx) {
   # stored coordinates. Use one coordinate interpretation throughout queries;
   # the canonical data retain their original geometry and precision metadata.
   geom <- sf::st_set_precision(geom, 0)
-  if (is.na(sf::st_crs(geom))) {
-    abort_naboer("Spatial operations require a declared CRS; set it with sf::st_set_crs().", "geometry")
-  }
+  check_spatial_crs(sf::st_crs(geom))
+  geom <- sf::st_zm(geom)
   if (any(sf::st_is_empty(geom)) || anyNA(sf::st_is_valid(geom)) ||
     !all(sf::st_is_valid(geom))) {
     abort_naboer("Geometry must be nonempty and valid; repair it explicitly before constructing folds.", "geometry")
@@ -147,7 +159,8 @@ spatial_membership <- function(ctx, window) {
 #' intersecting several blocks are also assigned to the first intersected block.
 #' Assignments use the original observation geometries. Geographic grids use a
 #' local azimuthal equidistant projection centred on the data bounding box unless
-#' `grid_crs` is supplied.
+#' `grid_crs` is supplied. Grids use horizontal coordinates only. Transform
+#' geocentric coordinates before use. See [spatial_window()].
 #' @param data A data frame, tibble, sf object, tsibble, or cubble.
 #' @param size A positive scalar with physical distance units, defining grid width.
 #' @param shape Square or hexagonal grid cells.
@@ -208,7 +221,8 @@ spatial_blocks <- function(ctx, size = NULL, shape = "square", regions = NULL,
       !all(sf::st_geometry_type(regions) %in% c("POLYGON", "MULTIPOLYGON"))) {
       abort_naboer("`regions` must contain nonempty valid polygons with a CRS.", "geometry")
     }
-    regions <- sf::st_transform(regions, sf::st_crs(geom))
+    check_spatial_crs(sf::st_crs(regions))
+    regions <- sf::st_zm(sf::st_transform(regions, sf::st_crs(geom)))
     if (!length(assigned)) {
       if (sf::st_is_longlat(regions) && sf::sf_use_s2()) {
         hits <- sf::st_intersects(regions, sparse = TRUE, model = "closed")
@@ -235,6 +249,7 @@ spatial_blocks <- function(ctx, size = NULL, shape = "square", regions = NULL,
     width <- spatial_window(size)$radius
     if (as.numeric(width) <= 0) abort_naboer("Grid `size` must be positive.")
     if (!is.null(grid_crs)) {
+      check_spatial_crs(sf::st_crs(grid_crs))
       if (isTRUE(sf::st_is_longlat(sf::st_crs(grid_crs)))) {
         abort_naboer("`grid_crs` must be projected.")
       }

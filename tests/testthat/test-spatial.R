@@ -506,3 +506,23 @@ test_that("block metadata report the engine and CRS actually used after projecti
     expect_false(sf::st_is_longlat(folds$spec$grid_crs))
   }
 })
+
+test_that("geocentric coordinates are rejected and projected height is ignored", {
+  skip_if_not_installed("sf")
+  d <- data.frame(x = c(0, 0, 45), y = c(-30, 30, 30), z = 0)
+  globe <- sf::st_as_sf(d, coords = c("x", "y", "z"), crs = 4979)
+  earth <- sf::st_transform(globe, 4978)
+  m <- units::set_units(1, "m")
+  expect_error(neighbourhoods(earth, spatial = spatial_window(m)), "geocentric")
+  expect_error(spatial_folds(earth, m), "geocentric")
+  expect_error(spatial_folds(globe, m, grid_crs = 4978), "geocentric")
+  d$y <- 0
+  d$z <- c(0, 100, 0)
+  for (dim in c("XYZ", "XYM")) {
+    map <- sf::st_as_sf(d, coords = c("x", "y", "z"), crs = 3857, dim = dim)
+    f <- neighbourhoods(map, spatial = spatial_window(m))
+    expect_equal(omission_indices(f), list(1:2, 1:2, 3L))
+    expect_identical(fold_data(f, map)$geometry, map$geometry)
+    expect_equal(assessment_indices(spatial_folds(map, m)), list(1:2, 3L))
+  }
+})

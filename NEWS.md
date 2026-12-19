@@ -34,6 +34,8 @@
 
 ## Bug fixes
 
+* Reject geocentric coordinates for two-dimensional spatial calculations.
+  Height and measure values are kept in the original data.
 * Resolve tied phylogenetic distances in tree tip order so shuffling
   observations leaves the same taxa together.
 * Allow for rounding at positive phylogenetic distance and cluster height
