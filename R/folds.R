@@ -132,27 +132,27 @@ group_folds_from_blocks <- function(ctx, block, v = NULL, balance = TRUE, seed =
   }
   if (length(block) != ctx$n || anyNA(block)) abort_naboer("Blocks must identify every observation.", "indices")
   labels <- group_ids(tibble::tibble(domain = ctx$domains, block = block), c("domain", "block"))
-  units <- split(seq_len(ctx$n), labels)
+  assignment <- labels
   if (!is.null(v)) {
     v <- check_count(v, "v", 2L)
-    if (v > length(units)) abort_naboer("`v` exceeds the number of blocks or groups.")
-    assignment <- with_seed(seed, {
-      sizes <- lengths(units)
-      ord <- sample.int(length(units))
-      if (isTRUE(balance)) ord <- ord[order(-sizes[ord], method = "radix")]
+    sizes <- tabulate(labels)
+    if (v > length(sizes)) abort_naboer("`v` exceeds the number of blocks or groups.")
+    ord <- with_seed(seed, sample.int(length(sizes)))
+    out <- integer(length(sizes))
+    if (!balance || all(sizes == sizes[[1L]])) {
+      # Equal weights visit the least-loaded folds in cyclic order.
+      out[ord] <- rep_len(seq_len(v), length(ord))
+    } else {
       load <- numeric(v)
-      out <- integer(length(units))
-      for (j in ord) {
+      for (j in ord[order(-sizes[ord], method = "radix")]) {
         k <- which.min(load)
         out[[j]] <- k
-        load[[k]] <- load[[k]] + if (isTRUE(balance)) sizes[[j]] else 1
+        load[[k]] <- load[[k]] + sizes[[j]]
       }
-      out
-    })
-    sets <- lapply(split(seq_along(units), assignment), function(j) sort(unlist(units[j], use.names = FALSE)))
-  } else {
-    sets <- unname(units)
+    }
+    assignment <- out[labels]
   }
+  sets <- unname(split(seq_len(ctx$n), assignment))
   spec$blocks <- labels
   spec$v <- v
   spec$balance <- balance

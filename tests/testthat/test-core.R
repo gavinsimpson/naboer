@@ -300,3 +300,21 @@ test_that("group balance breaks ties only and random allocation can vary", {
   expect_gt(length(unique(lapply(1:10, split_groups, balance = FALSE))), 1L)
   expect_identical(split_groups(2, FALSE), split_groups(2, FALSE))
 })
+
+test_that("equal groups and ungrouped rows follow the seeded cyclic allocation", {
+  for (size in c(1L, 3L)) {
+    x <- data.frame(group = rep(1:17, each = size))
+    set.seed(24)
+    shuffle <- sample.int(17)
+    assigned <- integer(17)
+    assigned[shuffle] <- rep_len(1:4, 17)
+    expected <- unname(split(seq_len(nrow(x)), assigned[x$group]))
+    saved <- .Random.seed
+    for (balance in c(TRUE, FALSE)) {
+      f <- if (size == 1L) vfold_folds(x, 4, seed = 24, balance = balance) else
+        group_folds(x, group, v = 4, seed = 24, balance = balance)
+      expect_identical(assessment_indices(f), expected)
+      expect_identical(.Random.seed, saved)
+    }
+  }
+})
