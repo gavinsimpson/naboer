@@ -240,6 +240,33 @@ test_that("affected mgcv versions receive focal folds and samples in row order",
   expect_identical(unchecked$sample, c(4L, 1L))
 })
 
+test_that("direct nei lists must use safe fold order and sampling on affected mgcv", {
+  version <- package_version("1.9-5")
+  testthat::local_mocked_bindings(nei_mgcv_version = function() version)
+  plain <- list(a = 1:5, ma = 1:5, d = as.numeric(1:5), md = 1:5)
+  reversed <- list(a = 5:1, ma = 1:5, d = 5:1, md = 1:5)
+  partial <- list(a = c(4, 2), ma = 1:2, d = c(4, 2), md = 1:2)
+  expect_invisible(validate_nei(plain, 5))
+  expect_invisible(validate_nei(partial, 5))
+  expect_invisible(validate_nei(c(plain, list(sample = c(4, 2))), 5))
+  for (v in c("1.9-4", "1.9-5", "1.9-6")) {
+    version <- package_version(v)
+    expect_error(validate_nei(reversed, 5), "observation order",
+      class = "naboer_error_compatibility"
+    )
+    for (sample in list(5:1, 1:5, 5)) {
+      expect_error(validate_nei(c(plain, list(sample = sample)), 5), "Omit .*sample",
+        class = "naboer_error_compatibility"
+      )
+    }
+    expect_error(validate_nei(c(partial, list(sample = 2L)), 5), "Omit .*sample")
+  }
+  version <- package_version("1.9-7")
+  expect_invisible(validate_nei(reversed, 5))
+  expect_invisible(validate_nei(c(plain, list(sample = 5:1)), 5))
+  expect_invisible(validate_nei(c(plain, list(sample = 5)), 5))
+})
+
 test_that("explicit jackknife requires complete focal assessment on affected mgcv", {
   data <- tibble::tibble(y = 1:5)
   block <- custom_folds(data, list(1:2, 3:5))

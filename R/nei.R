@@ -45,8 +45,7 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
       abort_naboer("`sample` must be a positive fold count or unique valid fold indices.")
     }
     sample <- as.integer(sample)
-    if (needs_covariance_workaround && (length(sample) == m ||
-      (length(sample) == 1L && sample == m))) sample <- NULL
+    if (needs_covariance_workaround && nei_samples_all_folds(sample, m)) sample <- NULL
   }
   if (!is.numeric(max_bytes) || length(max_bytes) != 1L || is.na(max_bytes) || max_bytes < 0) abort_naboer("`max_bytes` must be nonnegative or Inf.")
   omission_sizes <- index_sizes(x$omission)
@@ -76,6 +75,12 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
 }
 
 #' Validate a packed mgcv neighbourhood structure
+#'
+#' On mgcv versions before 1.9-7, the order of the folds can affect standard
+#' errors. If each observation is assessed once in a fold of its own, list
+#' the folds in observation order. Omit `sample` when using all folds.
+#' [as_nei()] makes these adjustments when exporting a fold object.
+#' This function checks an existing list without changing it.
 #' @param x A list with `a`, `ma`, `d` and `md` components.
 #' @param n Number of observations; required for checking upper bounds.
 #' @return `x`, invisibly, or a structured error.
@@ -107,18 +112,30 @@ validate_nei_version <- function(x, n, version) {
     if (anyDuplicated(a) || anyDuplicated(d) || !all(d %in% a) || length(a) >= n) abort_naboer("Invalid assessment/omission membership or empty analysis set.", "indices")
   }
   if (!is.null(x$jackknife) && (!is.logical(x$jackknife) || length(x$jackknife) != 1L || is.na(x$jackknife))) abort_naboer("Invalid jackknife setting.")
-  if (isTRUE(x$jackknife) && nei_needs_covariance_workaround(version) &&
-    !nei_complete_focal(x$d, x$md, n)) {
-    abort_naboer(paste0(
-      "`jackknife = TRUE` requires one singleton assessment fold per observation with this mgcv integration. ",
-      "Use `NULL` for mgcv's default or `FALSE` for its standard Bayesian covariance."
-    ), "compatibility")
+  needs_covariance_workaround <- nei_needs_covariance_workaround(version)
+  if (needs_covariance_workaround) {
+    complete <- nei_complete_focal(x$d, x$md, n)
+    if (complete && !all(x$d == seq_len(n))) {
+      abort_naboer(paste0(
+        "With this version of mgcv, arrange the folds in observation order. ",
+        "Export the original fold object with as_nei() to reorder the folds and update the sample indices."
+      ), "compatibility")
+    }
+    if (isTRUE(x$jackknife) && !complete) {
+      abort_naboer(paste0(
+        "`jackknife = TRUE` requires one singleton assessment fold per observation with this mgcv integration. ",
+        "Use `NULL` for mgcv's default or `FALSE` for its standard Bayesian covariance."
+      ), "compatibility")
+    }
   }
   if (!is.null(x$sample)) {
     s <- x$sample
     if (!is.numeric(s) || !length(s) || anyNA(s) || any(!is.finite(s)) || any(s != floor(s)) ||
       any(s < 1 | s > length(x$ma)) || (length(s) > 1L && anyDuplicated(s))) {
       abort_naboer("Invalid sample setting.")
+    }
+    if (needs_covariance_workaround && nei_samples_all_folds(s, length(x$ma))) {
+      abort_naboer("Omit `sample` when using all folds with this version of mgcv.", "compatibility")
     }
     check_nei_scalar_sample(s, diff(c(0, x$ma)), version)
   }
@@ -132,6 +149,10 @@ check_nei_fold_count <- function(n) {
       "Keep single folds native for inspection or convert them with as_rset()."
     ), "compatibility")
   }
+}
+
+nei_samples_all_folds <- function(sample, m) {
+  length(sample) == m || (length(sample) == 1L && sample == m)
 }
 
 check_nei_scalar_sample <- function(sample, omission_sizes, version) {

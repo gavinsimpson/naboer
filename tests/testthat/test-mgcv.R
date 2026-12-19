@@ -143,6 +143,7 @@ test_that("permuted focal folds and samples preserve mgcv covariance", {
   for (method in c("NCV", "QNCV")) {
     first <- mgcv::gam(y ~ s(x, k = 8), data = data, method = method, nei = as_nei(canonical))
     second <- mgcv::gam(y ~ s(x, k = 8), data = data, method = method, nei = as_nei(permuted))
+    expect_equal(first$gcv.ubre, second$gcv.ubre)
     expect_equal(first$Vp, second$Vp)
     expect_equal(stats::predict(first, se.fit = TRUE), stats::predict(second, se.fit = TRUE))
   }
@@ -155,11 +156,20 @@ test_that("permuted focal folds and samples preserve mgcv covariance", {
   )
   expect_equal(sampled$gcv.ubre, remapped$gcv.ubre)
   expect_equal(sampled$Vp, remapped$Vp)
+  expect_equal(
+    stats::predict(sampled, se.fit = TRUE)$se.fit,
+    stats::predict(remapped, se.fit = TRUE)$se.fit
+  )
   all_folds <- mgcv::bam(y ~ s(x, k = 8), data = data, method = "NCV",
     nei = as_nei(canonical), discrete = TRUE, nthreads = 1L
   )
   all_sampled <- mgcv::bam(y ~ s(x, k = 8), data = data, method = "NCV",
     nei = as_nei(permuted, sample = rev(rows)), discrete = TRUE, nthreads = 1L
   )
+  expect_equal(all_folds$gcv.ubre, all_sampled$gcv.ubre)
   expect_equal(all_folds$Vp, all_sampled$Vp)
+  expect_equal(
+    stats::predict(all_folds, se.fit = TRUE)$se.fit,
+    stats::predict(all_sampled, se.fit = TRUE)$se.fit
+  )
 })

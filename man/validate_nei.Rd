@@ -15,5 +15,9 @@ validate_nei(x, n)
 \code{x}, invisibly, or a structured error.
 }
 \description{
-Validate a packed mgcv neighbourhood structure
+On mgcv versions before 1.9-7, the order of the folds can affect standard
+errors. If each observation is assessed once in a fold of its own, list
+the folds in observation order. Omit \code{sample} when using all folds.
+\code{\link[=as_nei]{as_nei()}} makes these adjustments when exporting a fold object.
+This function checks an existing list without changing it.
 }
