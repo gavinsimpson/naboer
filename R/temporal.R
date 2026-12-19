@@ -66,7 +66,11 @@ time_span <- function(n, unit = "seconds", type = "elapsed",
 #'
 #' Choose how far to look before and after each observation. The same span
 #' applies in both directions unless you supply `after`. Both boundaries are
-#' included. Elapsed windows allow for rounding when comparing times.
+#' included. Elapsed windows, blocks and forecasts allow for rounding at
+#' calculated boundaries. The allowance depends on the precision of the
+#' timestamps and never exceeds 0.1% of the span. For very short intervals,
+#' use elapsed seconds from a nearby origin to retain more precision.
+#' Explicit forecast origins are exact.
 #'
 #' @param before,after Temporal spans made with [time_span()].
 #' @return A temporal window specification.
@@ -231,13 +235,14 @@ temporal_window_positions <- function(bounds, rows, values, anchor = values[1L])
   list(start = start, end = end)
 }
 
-# Allow a few rounding errors in the operands, capped relative to the span.
-# A sequence starting below zero can lose precision as it approaches zero.
-# A large time origin alone must never make distinct ticks interchangeable.
+# Retain the precision of the starting value as a sequence crosses zero.
+# For subsecond spans at modern POSIXct dates, even a single rounding error
+# can exceed sqrt(eps) times the span. Allow for the timestamp precision,
+# but never round by more than a thousandth of the requested span.
 elapsed_tolerance <- function(x, y, width, anchor) {
-  pmin(4 * .Machine$double.eps * pmax(abs(x), abs(y), width, abs(anchor)),
-    sqrt(.Machine$double.eps) * width
-  )
+  eps <- .Machine$double.eps
+  precision <- eps * pmax(abs(x), abs(y), width, abs(anchor))
+  pmin(4 * precision, pmax(sqrt(eps) * width, precision), width / 1000)
 }
 
 temporal_find_interval <- function(bound, values, time, radius, anchor, left_open) {

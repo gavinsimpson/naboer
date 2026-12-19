@@ -47,13 +47,15 @@ test_that("elapsed window boundaries are reciprocal at decimal times", {
 
 test_that("decimal elapsed boundaries agree across windows, blocks and forecasts", {
   span <- time_span(0.1)
-  for (times in list(seq(0, 1, by = 0.1), (0:10) / 10)) {
+  stamp <- as.POSIXct("2024-01-01", tz = "UTC")
+  for (times in list(seq(0, 1, by = 0.1), (0:10) / 10,
+                     1.7e9 + (0:10) / 10, stamp + (0:10) / 10)) {
     x <- data.frame(time = times)
     neighbours <- neighbourhoods(x, index = time, temporal = temporal_window(span))
     expect_identical(omission_indices(neighbours), lapply(0:10, function(i) {
       which(abs(0:10 - i) <= 1)
     }))
-    blocks <- temporal_folds(x, span, index = time, origin = 0.5)
+    blocks <- temporal_folds(x, span, index = time, origin = times[6L])
     expect_identical(assessment_indices(blocks), as.list(1:11))
     forecast <- forecast_folds(x, initial = span, horizon = span, index = time)
     expect_identical(assessment_indices(forecast), as.list(3:11))
@@ -92,6 +94,12 @@ test_that("decimal sequences keep their original precision across zero", {
 test_that("a forecast never rounds an explicit origin up to a later record", {
   x <- data.frame(time = c(0, 0.1 + .Machine$double.eps / 8, 0.2, 0.3))
   f <- forecast_folds(x, origins = 0.1, horizon = time_span(0.1), index = time)
+  expect_identical(analysis_indices(f), list(1L))
+  expect_identical(assessment_indices(f), list(2:3))
+
+  stamp <- as.POSIXct("2024-01-01", tz = "UTC")
+  x <- data.frame(time = stamp + c(0, 2^-22, 0.1, 0.2))
+  f <- forecast_folds(x, origins = stamp, horizon = time_span(0.1), index = time)
   expect_identical(analysis_indices(f), list(1L))
   expect_identical(assessment_indices(f), list(2:3))
 })

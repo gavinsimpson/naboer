@@ -94,4 +94,5 @@
   partial days when mixing elapsed and calendar spans, keep valid forecasts
   after a month-end adjustment, and avoid resolving unused times past the
   data. Account for rounding at elapsed window, block and forecast boundaries,
-  while keeping explicit forecast cut-offs exact.
+  including subsecond intervals at modern dates. Explicit forecast cut-offs
+  remain exact.

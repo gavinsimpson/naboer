@@ -15,7 +15,11 @@ A temporal window specification.
 \description{
 Choose how far to look before and after each observation. The same span
 applies in both directions unless you supply \code{after}. Both boundaries are
-included. Elapsed windows allow for rounding when comparing times.
+included. Elapsed windows, blocks and forecasts allow for rounding at
+calculated boundaries. The allowance depends on the precision of the
+timestamps and never exceeds 0.1\% of the span. For very short intervals,
+use elapsed seconds from a nearby origin to retain more precision.
+Explicit forecast origins are exact.
 }
 \examples{
 x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
