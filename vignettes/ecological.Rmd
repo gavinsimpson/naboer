@@ -62,9 +62,9 @@ grass <- transform(as.data.frame(CO2),
 
 We want to predict uptake for a new plant from one of these four
 combinations. If we held out one measurement at a time, other measurements
-from the same plant could help predict the one we held out. Group by
-`Plant` so all seven measurements from a plant are left out and scored
-together. Inspect the first of the 12 folds.
+from the same plant could help predict the one we held out. Use
+`group_folds(grass, group = Plant)` to leave out and score all seven
+measurements from one plant at a time. Inspect the first of the 12 folds.
 
 ```{r grass-folds}
 plant_folds <- group_folds(grass, group = Plant)
@@ -98,9 +98,9 @@ plant_grid$condition <- with(plant_grid, interaction(Type, Treatment))
 plant_curves <- add_fitted(plant_grid, plant_fit, value = "fitted_uptake")
 ```
 
-Plot the mean predicted uptake for a new plant alongside the original
-measurements. The curves for chilled plants are lower at both origins,
-especially for plants from Mississippi.
+The curves show mean uptake fitted to all 12 plants. Each point is an
+observed measurement. The fitted curves for chilled plants are lower
+at both origins, especially for plants from Mississippi.
 
 ```{r grass-curves, eval=have_gratia, fig.width=7, fig.height=4, dev.args=list(bg="white"), fig.alt="Carbon dioxide uptake curves and observed measurements for Quebec and Mississippi grasses. The fitted curves are lower for chilled plants, especially those from Mississippi."}
 ggplot(grass, aes(x = conc, colour = Treatment)) +
@@ -411,13 +411,16 @@ as_tibble(buffered, folds = 2)
 analysis_indices(buffered, folds = 2)
 ```
 
-The next examples require the optional **rsample** package. Pass the original
-observations to `as_rset()` to refit the model on each analysis set. The
-exported resamples store the analysis and assessment sets separately. Rows
-excluded by the buffer alone belong to neither set.
+Use `as_rset(buffered, observations)` to create the splits for **rsample**.
+You still need to fit your model on `rsample::analysis(split)` and score
+it on `rsample::assessment(split)`. The extra rows in the buffer appear in
+neither table. Look at the second split to see which observations remain.
 
 ```{r export-rsample, eval=have_rsample}
 resamples <- as_rset(buffered, observations)
+split <- resamples$splits[[2]]
+rsample::analysis(split)
+rsample::assessment(split)
 ```
 
 Import with `from_rset()` to get a naboer design back. It treats all rows
