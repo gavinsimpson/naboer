@@ -89,6 +89,10 @@ test_that("invalid tree topology is rejected before ape algorithms or traversal"
   reordered <- tree
   reordered$edge <- tree$edge[nrow(tree$edge):1, , drop = FALSE]
   reordered$edge.length <- tree$edge.length[nrow(tree$edge):1]
+  original <- reordered
+  expect_equal(taxa_distances(reordered, tree$tip.label), ape::cophenetic.phylo(tree))
+  expect_equal(taxa_distances(reordered, c("a", "c"))[1, 2], 4)
+  expect_identical(reordered, original)
   attr(reordered, "order") <- NULL
   expect_equal(
     assessment_indices(phylogenetic_folds(x, reordered, taxon, v = 2)),

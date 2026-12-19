@@ -324,6 +324,9 @@ taxa_distances <- function(tree, taxa) {
   if (n == 1L) {
     return(matrix(0, 1L, 1L, dimnames = list(taxa, taxa)))
   }
+  # Edge rows may have been rearranged without updating ape's cached order.
+  attr(tree, "order") <- NULL
+  tree <- ape::reorder.phylo(tree, order = "cladewise")
   pruned <- ape::keep.tip(tree, taxa)
   ape::cophenetic.phylo(pruned)[taxa, taxa, drop = FALSE]
 }
