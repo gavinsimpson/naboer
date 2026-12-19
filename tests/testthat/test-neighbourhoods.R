@@ -217,3 +217,15 @@ test_that("buffers union overlapping time ranges in the original row order", {
   shared <- shared_index(list(1:3, 4:6), rep(1:2, each = 3))
   expect_identical(buffer_members(shared, 1:3), 1:3)
 })
+
+test_that("joint queries and buffers do not construct redundant time ranges", {
+  skip_if_not_installed("sf")
+  d <- sf::st_as_sf(data.frame(t = 1:6, x = 1:6, y = 0), coords = c("x", "y"), crs = 3857)
+  spatial <- spatial_window(units::set_units(1, "m"))
+  temporal <- temporal_window(time_span(1))
+  testthat::local_mocked_bindings(temporal_membership = function(...) stop("unused"))
+  f <- neighbourhoods(d, spatial, temporal, combine = "intersection", index = t)
+  g <- buffer_folds(loo_folds(d), d, spatial, temporal, combine = "intersection", index = t)
+  expect_identical(omission_indices(f), omission_indices(g))
+  expect_identical(g$spec$buffer$spatial_engine, "GEOS")
+})

@@ -20,38 +20,31 @@ neighbourhoods <- function(data, spatial = NULL, temporal = NULL, phylogenetic =
                            combine = NULL, key = NULL, index = NULL, .by = NULL,
                            within = NULL, id = NULL) {
   ctx <- prepare_data(data, rlang::enquo(key), rlang::enquo(index), rlang::enquo(.by), rlang::enquo(id))
+  query <- window_query(ctx, spatial, temporal, phylogenetic, combine, within)
+  new_folds(ctx, point_index(ctx$n), query$index,
+    c(list(strategy = "neighbourhood"), query$spec))
+}
+
+window_query <- function(ctx, spatial, temporal, phylogenetic, combine, within) {
   count <- sum(!vapply(list(spatial, temporal, phylogenetic), is.null, logical(1)))
-  if (!count) abort_naboer("Supply at least one neighbourhood window; use loo_folds() for leave-one-out.")
-  if (count > 1L && is.null(combine)) abort_naboer("Choose `combine = \"intersection\"` or `\"union\"` for multiple windows.")
+  if (!count) abort_naboer("Supply at least one window.")
+  if (count > 1L && is.null(combine)) {
+    abort_naboer("Choose `combine` for multiple buffer or neighbourhood windows.")
+  }
   if (!is.null(combine)) combine <- match.arg(combine, c("intersection", "union"))
   parts <- list()
   if (!is.null(spatial)) parts$spatial <- spatial_membership(ctx, spatial)
-  if (!is.null(temporal)) {
-    if (is.null(within) && !is.null(spatial)) within <- "domain"
-    parts$temporal <- temporal_membership(ctx, temporal, within)
-  }
+  if (!is.null(spatial) && !is.null(temporal) && is.null(within)) within <- "domain"
   if (!is.null(phylogenetic)) parts$phylogenetic <- phylogenetic_membership(ctx, phylogenetic)
-  omit <- if (length(parts) == 1L) {
-    parts[[1L]]
-  } else if (
-    identical(names(parts), c("spatial", "temporal")) && identical(combine, "intersection") &&
-      temporal$before$type != "count"
-  ) {
-    spatiotemporal_membership(ctx, parts$spatial, temporal, within)
+  if (!is.null(spatial) && !is.null(temporal) && is.null(phylogenetic) &&
+      identical(combine, "intersection")) {
+    index <- spatiotemporal_membership(ctx, parts$spatial, temporal, within)
   } else {
-    combined_index(parts, combine)
+    if (!is.null(temporal)) parts$temporal <- temporal_membership(ctx, temporal, within)
+    index <- if (count == 1L) parts[[1L]] else combined_index(parts, combine)
   }
-  new_folds(
-    ctx, point_index(ctx$n), omit,
-    c(list(strategy = "neighbourhood"), window_spec(
-      ctx, spatial, temporal, phylogenetic, combine, within, parts
-    ))
-  )
-}
-
-window_spec <- function(ctx, spatial, temporal, phylogenetic, combine, within, parts) {
   if (!is.null(temporal) && is.null(within)) within <- "domain"
-  list(
+  spec <- list(
     spatial = spatial, temporal = temporal, combine = combine, within = within,
     key = ctx$key, index = ctx$index, by = ctx$by,
     spatial_engine = attr(parts$spatial, "spatial_engine"),
@@ -59,6 +52,7 @@ window_spec <- function(ctx, spatial, temporal, phylogenetic, combine, within, p
       list(taxon = attr(parts$phylogenetic, "taxon"), radius = phylogenetic$radius)
     }
   )
+  list(index = index, spec = spec)
 }
 
 #' @rdname neighbourhoods
@@ -81,21 +75,10 @@ buffer_folds <- function(x, data, spatial = NULL, temporal = NULL, phylogenetic 
                          combine = NULL, key = NULL, index = NULL, within = NULL) {
   validate_folds(x)
   ctx <- prepare_fold_context(x, data, key = rlang::enquo(key), index = rlang::enquo(index))
-  count <- sum(!vapply(list(spatial, temporal, phylogenetic), is.null, logical(1)))
-  if (!count) abort_naboer("Supply at least one buffer window.")
-  if (count > 1L && is.null(combine)) abort_naboer("Specify how multiple buffer windows combine.")
-  if (!is.null(combine)) combine <- match.arg(combine, c("intersection", "union"))
-  parts <- list()
-  if (!is.null(spatial)) parts$spatial <- spatial_membership(ctx, spatial)
-  if (!is.null(temporal)) {
-    if (is.null(within) && !is.null(spatial)) within <- "domain"
-    parts$temporal <- temporal_membership(ctx, temporal, within)
-  }
-  if (!is.null(phylogenetic)) parts$phylogenetic <- phylogenetic_membership(ctx, phylogenetic)
-  neighbourhood <- if (length(parts) == 1L) parts[[1L]] else combined_index(parts, combine)
+  query <- window_query(ctx, spatial, temporal, phylogenetic, combine, within)
   sets <- lapply(seq_len(index_nfold(x$assessment)), function(i) {
     centres <- index_get(x$assessment, i)
-    additions <- buffer_members(neighbourhood, centres)
+    additions <- buffer_members(query$index, centres)
     sort(unique(c(index_get(x$omission, i), additions)))
   })
   spec <- x$spec
@@ -107,7 +90,7 @@ buffer_folds <- function(x, data, spatial = NULL, temporal = NULL, phylogenetic 
   }
   history <- spec[["buffers"]]
   if (is.null(history) && !is.null(spec[["buffer"]])) history <- list(spec[["buffer"]])
-  spec$buffer <- window_spec(ctx, spatial, temporal, phylogenetic, combine, within, parts)
+  spec$buffer <- query$spec
   spec$buffers <- c(history, list(spec$buffer))
   out <- new_folds(ctx, x$assessment, sets, spec)
   out$labels <- x$labels
