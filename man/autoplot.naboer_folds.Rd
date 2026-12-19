@@ -4,17 +4,21 @@
 \alias{autoplot.naboer_folds}
 \title{Plot selected cross-validation folds}
 \usage{
-\method{autoplot}{naboer_folds}(object, folds = 1L, ..., data = NULL)
+\method{autoplot}{naboer_folds}(object, folds = 1L, ..., data = NULL, view = c("auto", "time"))
 }
 \arguments{
 \item{object}{A \code{naboer_folds} object.}
 
-\item{folds}{Integer fold selection; defaults to the first fold.}
+\item{folds}{Integer fold selection in panel order. Defaults to the first fold.}
 
 \item{...}{Unused; must be empty.}
 
 \item{data}{Optional observation data used to construct the folds, in their
 original row order.}
+
+\item{view}{Use \code{"auto"} for a map when geometry is available. Use
+\code{"time"} to show repeated visits at each location against the time index.
+Locations are numbered in order of first appearance.}
 }
 \value{
 A ggplot object.

@@ -100,3 +100,22 @@ test_that("forecast summaries respect unsorted multiple assessment ranges", {
     assessment_indices(f, 1L)[[1L]]
   ))
 })
+
+test_that("maps draw assessments last and time panels preserve the fold order", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("sf")
+  d <- sf::st_as_sf(data.frame(x = rep(1:2, each = 5), y = 0, time = rep(1:5, 2)),
+    coords = c("x", "y"), crs = 3857)
+  f <- neighbourhoods(d, index = time, spatial = spatial_window(units::set_units(0, "m")),
+    temporal = temporal_window(time_span(1)), combine = "intersection")
+  p <- ggplot2::autoplot(f, folds = c(3, 10, 1), data = d)
+  expect_identical(levels(p$data$.naboer_fold), c("3", "10", "1"))
+  expect_identical(p$labels$x, "Easting")
+  layer <- ggplot2::layer_data(p)
+  for (panel in split(layer$colour, layer$PANEL)) {
+    expect_identical(tail(panel, 1), "#0072B2")
+  }
+  q <- ggplot2::autoplot(f, data = d, view = "time")
+  expect_equal(length(unique(ggplot2::layer_data(q)$y)), 2L)
+  expect_identical(q$labels$x, "time")
+})

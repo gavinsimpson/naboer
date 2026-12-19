@@ -93,13 +93,17 @@ print.naboer_folds <- function(x, ...) {
 #' The `omitted` role denotes omission-only observations; these can be dependence
 #' buffers, unavailable future observations, or other exclusions.
 #' @param object A `naboer_folds` object.
-#' @param folds Integer fold selection; defaults to the first fold.
+#' @param folds Integer fold selection in panel order. Defaults to the first fold.
+#' @param view Use `"auto"` for a map when geometry is available. Use
+#'   `"time"` to show repeated visits at each location against the time index.
+#'   Locations are numbered in order of first appearance.
 #' @param ... Unused; must be empty.
 #' @param data Optional observation data used to construct the folds, in their
 #'   original row order.
 #' @return A ggplot object.
 #' @exportS3Method ggplot2::autoplot
-autoplot.naboer_folds <- function(object, folds = 1L, ..., data = NULL) {
+autoplot.naboer_folds <- function(object, folds = 1L, ..., data = NULL, view = c("auto", "time")) {
+  view <- match.arg(view)
   need_package("ggplot2")
   rlang::check_dots_empty()
   selected <- fold_selection(object, folds)
@@ -111,23 +115,42 @@ autoplot.naboer_folds <- function(object, folds = 1L, ..., data = NULL) {
     fold_data(object, data)
   }
   geom <- geometry_columns(observations)
+  if (view == "time" && !length(index)) {
+    abort_naboer("Supply data with a recorded time index for the time view.")
+  }
+  if (view == "time" && length(geom)) {
+    observations$.naboer_site <- factor(vctrs::vec_group_id(as.list(observations[[geom[[1L]]]])))
+  }
+  panels <- unique(object$labels[selected])
   pieces <- lapply(selected, function(i) {
     data <- observations
     role <- rep("analysis", object$ctx$n)
     role[index_get(object$omission, i)] <- "omitted"
     role[index_get(object$assessment, i)] <- "assessment"
     data$.naboer_role <- factor(role, c("analysis", "omitted", "assessment"))
-    data$.naboer_fold <- object$labels[[i]]
+    data$.naboer_fold <- factor(object$labels[[i]], levels = panels)
     data$.naboer_observation <- seq_len(object$ctx$n)
     if (length(index)) data$.naboer_time <- data[[index]]
     data
   })
   data <- dplyr::bind_rows(pieces)
-  if (length(geom)) {
+  xlab <- if (length(index)) index else "Observation"
+  ylab <- NULL
+  if (length(geom) && view == "auto") {
     need_package("sf")
     data <- sf::st_as_sf(data, sf_column_name = geom[[1L]])
+    geographic <- sf::st_is_longlat(data)
+    xlab <- if (isTRUE(geographic)) "Longitude" else "Easting"
+    ylab <- if (isTRUE(geographic)) "Latitude" else "Northing"
     p <- ggplot2::ggplot(data) +
-      ggplot2::geom_sf(ggplot2::aes(colour = .data$.naboer_role))
+      ggplot2::geom_sf(ggplot2::aes(colour = .data$.naboer_role),
+        data = function(d) d[order(d$.naboer_role), ]
+      )
+  } else if (length(geom)) {
+    ylab <- "Location"
+    p <- ggplot2::ggplot(data, ggplot2::aes(
+      x = .data$.naboer_time, y = .data$.naboer_site, colour = .data$.naboer_role
+    )) + ggplot2::geom_point(data = function(d) d[order(d$.naboer_role), ])
   } else {
     if (!length(index)) data$.naboer_time <- data$.naboer_observation
     p <- ggplot2::ggplot(data, ggplot2::aes(
@@ -138,6 +161,6 @@ autoplot.naboer_folds <- function(object, folds = 1L, ..., data = NULL) {
   }
   p + ggplot2::facet_wrap(ggplot2::vars(.data$.naboer_fold)) +
     ggplot2::scale_colour_manual(values = c(analysis = "#737373", omitted = "#E69F00", assessment = "#0072B2"), drop = FALSE) +
-    ggplot2::labs(colour = "Role", x = if (length(index)) index else "Observation", y = NULL) +
+    ggplot2::labs(colour = "Role", x = xlab, y = ylab) +
     ggplot2::theme_minimal()
 }

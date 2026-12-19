@@ -2,6 +2,8 @@
 
 ## New features
 
+* Use `view = "time"` in fold plots to see visits to the same location
+  at different times.
 * Added cross-validation folds with separate assessment and omission
   membership, validation, diagnostics, tibble views and plots. Designs export
   complete `nei` structures for mgcv NCV/QNCV, including optional neighbourhood
@@ -34,6 +36,8 @@
 
 ## Bug fixes
 
+* Draw assessed observations last on maps, label spatial axes and keep
+  the requested panel order.
 * Keep the taxon column, cluster count, window settings and history of
   buffers in the fold design without retaining the tree or observations.
 * Keep resample labels when adding buffers. Build labels from the split
