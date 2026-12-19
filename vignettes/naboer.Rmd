@@ -288,9 +288,12 @@ result as sample size increases assumes the neighbourhood size stays fixed.
 Check accuracy separately for designs that omit large blocks or much of the
 future record at each forecast origin.
 
-The repository's benchmark compares both criteria with exact refits. It holds
-the smoothing parameter and the basis for the smooth fixed to isolate the effect
-of the approximation. [Approximation script](https://github.com/gavinsimpson/naboer/blob/main/benchmarks/approximation.R).
+The repository's benchmark compares both criteria with exact refits. It
+tries three smoothing parameters (0.02, 0.2 and 2) on each of three simulated
+datasets. At each value it keeps the basis and penalty fixed across refits.
+The columns `exact_best_sp`, `NCV_best_sp` and `QNCV_best_sp` show which of
+the three values gives the smallest score for each method. A finer search
+could choose a different value. [Approximation script](https://github.com/gavinsimpson/naboer/blob/main/benchmarks/approximation.R).
 
 For 120 observations, seed 20261017 and a smoothing parameter of 0.2, relative
 differences in the Gaussian scores were below `1e-12`. In the Poisson example,
