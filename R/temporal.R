@@ -161,12 +161,12 @@ temporal_shift <- function(x, span, multiplier = 1) {
   }
   args <- list(x = x[changed], n = n[changed])
   if (span$unit %in% c("months", "years")) args$invalid <- "previous-day"
-  fraction <- NULL
+  # clock shifts whole days for Date and whole seconds for POSIXct. An
+  # elapsed initial span or gap can leave a Date partway through a day.
+  value <- as.numeric(args$x)
+  fraction <- value - floor(value)
+  args$x <- args$x - fraction
   if (inherits(x, "POSIXt")) {
-    # clock's POSIXct methods only shift whole seconds.
-    seconds <- as.numeric(args$x)
-    fraction <- seconds - floor(seconds)
-    args$x <- args$x - fraction
     args$ambiguous <- span$ambiguous
     args$nonexistent <- span$nonexistent
   }
@@ -178,8 +178,8 @@ temporal_shift <- function(x, span, multiplier = 1) {
   )
   result <- tryCatch({
     shifted <- do.call(fun, args)
-    if (!is.null(fraction) && any(fraction != 0)) {
-      if (span$nonexistent %in% c("roll-forward", "roll-backward")) {
+    if (any(fraction != 0)) {
+      if (inherits(x, "POSIXt") && span$nonexistent %in% c("roll-forward", "roll-backward")) {
         # For a missing time the requested roll sets the cutoff itself.
         fractional <- which(fraction != 0)
         check <- args
@@ -378,13 +378,6 @@ temporal_blocks <- function(ctx, size, origin = NULL, within = NULL) {
       if (!inherits(anchor, class(x)[1L])) {
         abort_naboer("Calendar `origin` must have the same index class as the data.")
       }
-      local_date <- function(y) {
-        if (inherits(y, "POSIXt")) {
-          as.Date(y, tz = if (is.null(attr(y, "tzone"))) "" else attr(y, "tzone"))
-        } else {
-          as.Date(y)
-        }
-      }
       if (size$unit %in% c("months", "years")) {
         xx <- as.POSIXlt(x[rows])
         aa <- as.POSIXlt(anchor)
@@ -392,7 +385,7 @@ temporal_blocks <- function(ctx, size, origin = NULL, within = NULL) {
         divisor <- size$n * if (size$unit == "years") 12 else 1
         k <- floor(delta / divisor)
       } else {
-        delta <- as.numeric(local_date(x[rows]) - local_date(anchor))
+        delta <- as.numeric(temporal_local_date(x[rows]) - temporal_local_date(anchor))
         divisor <- size$n * if (size$unit == "weeks") 7 else 1
         k <- floor(delta / divisor)
       }
@@ -405,7 +398,9 @@ temporal_blocks <- function(ctx, size, origin = NULL, within = NULL) {
         if (!any(bad)) break
         k[bad] <- k[bad] - 1
       }
-      repeat {
+      # The next period starts on a later calendar date. Only a backward
+      # DST resolution can move its start into the preceding date.
+      while (size$nonexistent %in% c("roll-backward", "shift-backward")) {
         upper <- temporal_numeric(temporal_shift(rep(anchor, length(k)), size, k + 1))
         bad <- values >= upper
         if (!any(bad)) break
@@ -415,6 +410,24 @@ temporal_blocks <- function(ctx, size, origin = NULL, within = NULL) {
     }
   }
   group_ids(data.frame(domain = domains, block = block), c("domain", "block"))
+}
+
+temporal_local_date <- function(x) {
+  if (inherits(x, "Date")) return(.Date(floor(as.numeric(x))))
+  zone <- attr(x, "tzone")
+  as.Date(x, tz = if (is.null(zone)) "" else zone)
+}
+
+# For a generated schedule, a clock time on a date past the data need
+# never be resolved. In particular it may fall in a DST gap.
+forecast_shift <- function(x, span, last, multiplier = 1) {
+  if (is.null(x)) return(NULL)
+  if (span$type == "calendar" && span$n > 0 && inherits(x, "POSIXt") &&
+    !span$nonexistent %in% c("roll-backward", "shift-backward")) {
+    day <- temporal_shift(temporal_local_date(x), span, multiplier)
+    if (day > temporal_local_date(last)) return(NULL)
+  }
+  temporal_shift(x, span, multiplier)
 }
 
 # Match a calculated boundary to a nearby observation only within roundoff.
@@ -538,8 +551,9 @@ forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
       if (explicit) {
         origin <- origins
       } else {
-        first <- temporal_shift(xx[1L], initial)
-        if (temporal_numeric(first) > values[n]) next
+        last <- xx[n]
+        first <- forecast_shift(xx[1L], initial, last)
+        if (is.null(first) || temporal_numeric(first) >= values[n]) next
         # Shift directly from an anchor. Equivalent calendar units share an
         # anchor (years/months; weeks/days), avoiding month-end drift.
         out <- list()
@@ -567,11 +581,13 @@ forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
             }
             distance$n <- initial$n * multiplier_for(initial$unit) +
               k * step$n * multiplier_for(step$unit)
-            candidate <- temporal_shift(xx[1L], distance)
+            candidate <- forecast_shift(xx[1L], distance, last)
           } else {
-            candidate <- temporal_shift(first, step, k)
+            candidate <- forecast_shift(first, step, last, k)
           }
+          if (is.null(candidate)) break
           candidate_numeric <- temporal_numeric(candidate)
+          if (candidate_numeric >= values[n]) break
           if (candidate_numeric <= previous) {
             abort_naboer(paste0(
               "The forecast `step` does not advance to a distinct instant. ",
@@ -579,17 +595,26 @@ forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
             ), "time")
           }
           previous <- candidate_numeric
-          endpoint <- temporal_shift(temporal_shift(candidate, gap), horizon)
-          end <- temporal_numeric(endpoint)
-          if (end > values[n] && forecast_boundary(end, values, horizon) > values[n]) break
-          out[[length(out) + 1L]] <- candidate
+          gap_end <- forecast_shift(candidate, gap, last)
+          endpoint <- forecast_shift(gap_end, horizon, last)
+          # Month-end clamping can move the next endpoint earlier. Only
+          # wholly elapsed gaps and horizons guarantee increasing endpoints.
+          end <- if (is.null(endpoint)) Inf else temporal_numeric(endpoint)
+          if (end <= values[n] || forecast_boundary(end, values, horizon) <= values[n]) {
+            out[[length(out) + 1L]] <- candidate
+          } else if (gap$type == "elapsed" && horizon$type == "elapsed") {
+            break
+          }
           k <- k + 1L
           if (k > .Machine$integer.max - 1L) abort_naboer("Too many forecast origins.")
         }
         origin <- if (length(out)) do.call(c, out) else xx[FALSE]
         if (step$type == "elapsed" && length(origin)) {
           adjusted <- forecast_boundary(temporal_numeric(origin), values, step)
-          if (initial$type != "elapsed") adjusted[1L] <- temporal_numeric(first)
+          # Protect the calendar anchor only if its own horizon fitted.
+          if (initial$type != "elapsed" && origin[1L] == first) {
+            adjusted[1L] <- temporal_numeric(first)
+          }
           matched <- match(adjusted, values)
           hit <- !is.na(matched)
           origin[hit] <- xx[matched[hit]]

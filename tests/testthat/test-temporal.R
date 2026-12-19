@@ -332,6 +332,65 @@ test_that("calendar forecast origins avoid month-end drift", {
   expect_equal(generated$spec$origins, as.Date(c("2024-02-29", "2024-03-31")))
 })
 
+test_that("a later calendar horizon can fit after an incomplete one", {
+  x <- data.frame(time = as.POSIXct(c(
+    "2024-01-30 20:00:00", "2024-01-31 00:00:00", "2024-02-29 00:00:00"
+  ), tz = "UTC"))
+  hours <- time_span(2, "hours")
+  month <- time_span(1, "months", "calendar")
+  f <- forecast_folds(x, initial = hours, step = hours, horizon = month, index = time)
+  expect_identical(f$spec$origins, x$time[2])
+  expect_identical(assessment_indices(f), list(3L))
+
+  # A skipped initial calendar origin can itself be an observation.
+  y <- data.frame(time = c(x$time[1] - 22 * 3600, x$time[1] + 2 * 3600, x$time[2:3]))
+  mixed <- forecast_folds(y, initial = time_span(1, "days", "calendar"),
+    step = hours, horizon = month, index = time
+  )
+  expect_identical(mixed$spec$origins, y$time[3])
+  expect_identical(analysis_indices(mixed), list(1:3))
+  expect_identical(assessment_indices(mixed), list(4L))
+
+  x$time[3] <- x$time[3] + 3600
+  g <- forecast_folds(x, initial = hours, step = hours, gap = month,
+    horizon = time_span(1, "hours"), index = time
+  )
+  expect_identical(g$spec$origins, x$time[2])
+  expect_identical(assessment_indices(g), list(3L))
+})
+
+test_that("calendar shifts preserve fractional days from elapsed spans", {
+  x <- data.frame(time = as.Date("2024-01-01") + 0:5)
+  half <- time_span(12, "hours")
+  day <- time_span(1, "days", "calendar")
+  f <- forecast_folds(x, initial = half, horizon = half, step = day, index = time)
+  expect_identical(f$spec$origins, x$time[1:5] + 0.5)
+  expect_identical(assessment_indices(f), as.list(2:6))
+  expect_identical(temporal_shift(as.Date("1968-01-31") + 0.5,
+    time_span(1, "months", "calendar")
+  ), as.Date("1968-02-29") + 0.5)
+})
+
+test_that("calendar designs ignore nonexistent times beyond the data only", {
+  x <- data.frame(time = as.POSIXct(paste0("2024-03-", 28:30, " 02:30:00"),
+    tz = "Europe/Copenhagen"
+  ))
+  day <- time_span(1, "days", "calendar")
+  f <- forecast_folds(x, initial = day, horizon = day, index = time)
+  expect_identical(assessment_indices(f), list(3L))
+  expect_identical(assessment_indices(temporal_folds(x, day, index = time)), as.list(1:3))
+  # The final candidate falls before the last observation, but its endpoint
+  # and the next origin lie on the following day.
+  x[4, ] <- x$time[3] + 3600
+  g <- forecast_folds(x, initial = day, horizon = day, index = time)
+  expect_identical(assessment_indices(g), list(3L))
+  x[5, ] <- x$time[3] + 86400
+  expect_error(forecast_folds(x, initial = day, horizon = day, index = time),
+    class = "naboer_error_time"
+  )
+  expect_error(temporal_folds(x, day, index = time), class = "naboer_error_time")
+})
+
 test_that("temporal specification errors are actionable", {
   for (bad in list(NA_real_, Inf, numeric(), c(1, 2), "1")) {
     expect_error(time_span(bad), class = "naboer_error")
