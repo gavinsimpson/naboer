@@ -118,6 +118,29 @@ ggplot(grass, aes(x = conc, colour = Treatment)) +
   theme_minimal()
 ```
 
+### Estimate prediction error for a plant left out of tuning
+
+The curves above use all 12 plants. To estimate error on a new plant,
+set one plant aside before choosing smoothness. Use only the remaining
+plants to choose smoothness and fit the curves. If you need to estimate
+a transformation or select predictors, do that within the training data
+too.
+
+```{r plant-test}
+train <- grass[analysis_indices(plant_folds, 1)[[1]], ]
+test <- grass[assessment_indices(plant_folds, 1)[[1]], ]
+inner <- group_folds(train, group = Plant)
+fit <- gam(uptake ~ condition + s(conc, by = condition, k = 5),
+  data = train, method = "QNCV", nei = as_nei(inner), na.action = na.fail
+)
+mean((test$uptake - predict(fit, newdata = test))^2)
+```
+
+This gives the mean squared error for one plant. Repeat the whole calculation
+for each outer fold and average the 12 errors to estimate performance across
+plants. Reusing the smoothness chosen on all 12 plants would let the test
+plant influence its own prediction.
+
 ## Whole stations and hierarchical groups
 
 The remaining examples use small invented datasets to show how the folds
