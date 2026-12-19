@@ -157,6 +157,35 @@ as_tibble(new_station)
 assessment_indices(new_station, folds = 1)
 ```
 
+### Give each station the same weight
+
+The NCV score adds one loss for each prediction you score. A station with
+100 readings contributes ten times as many terms as one with 10 readings.
+Scoring a reading twice counts it twice. Balancing folds does not change
+this weighting.
+
+Suppose two stations missed some visits. To give each station equal weight,
+leave one station out at a time and fit a simple model for moisture.
+Average the squared errors within each station, then average the six means.
+
+```{r station-loss}
+visits <- observations[-c(1, 2, 5), ]
+by_station <- group_folds(visits, group = station)
+loss <- lapply(seq_len(summary(by_station)$folds), function(i) {
+  train <- visits[analysis_indices(by_station, i)[[1]], ]
+  test <- visits[assessment_indices(by_station, i)[[1]], ]
+  fit <- lm(moisture ~ temperature, data = train)
+  (test$moisture - predict(fit, newdata = test))^2
+})
+c(per_station = mean(vapply(loss, mean, numeric(1))),
+  per_reading = mean(unlist(loss)))
+```
+
+These two summaries use the same predictions. Giving the model different
+weights during fitting would change the predictions too.
+
+### Hold out several stations together
+
 To assess multiple stations in each fold, set `v` to the number of folds.
 The stations stay whole, and `balance = TRUE` aims to give the folds similar
 numbers of observations. Setting `seed` makes this allocation reproducible
@@ -195,6 +224,35 @@ drops constant predictors. It needs at least one varying predictor and at
 least `v` distinct combinations of predictor values. If you supply `.by`,
 these checks and the clustering apply separately within each domain, with
 `v` clusters in each.
+
+Scaling and clustering use every row. Stations with more visits have more
+influence on both steps. Here each station has a single environmental
+profile. Cluster these profiles once per station and match the resulting
+groups back to all visits.
+
+```{r station-profiles}
+profiles <- visits[!duplicated(visits$station), ]
+groups <- environmental_folds(profiles, c(temperature, moisture), v = 3, seed = 22)
+profiles$cluster <- integer(nrow(profiles))
+for (i in seq_len(summary(groups)$folds)) {
+  profiles$cluster[assessment_indices(groups, i)[[1]]] <- i
+}
+visits$cluster <- profiles$cluster[match(visits$station, profiles$station)]
+station_environments <- environmental_folds(visits, strata = cluster)
+```
+
+Two stations in different clusters can still have almost identical
+conditions. Check the distance from each held-out profile to the closest
+training profile in the first fold. Here we use the same standardised
+temperature and moisture values as the clustering step.
+
+```{r closest-conditions}
+z <- scale(profiles[c("temperature", "moisture")])
+distances <- as.matrix(dist(z))
+test <- assessment_indices(groups, 1)[[1]]
+train <- analysis_indices(groups, 1)[[1]]
+apply(distances[test, train, drop = FALSE], 1, min)
+```
 
 If you already have environmental categories, supply them through `strata`.
 This example assesses wet, intermediate and dry habitats in turn. To combine
