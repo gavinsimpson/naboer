@@ -34,7 +34,9 @@ phylogenetic_folds(
 }
 \description{
 Supply \code{v} or \code{height} to cut complete-linkage clustering of patristic
-distances. Alternatively, provide explicitly selected nonoverlapping clades
+distances. Ties are resolved in tree tip order, so rearranging the rows
+of \code{data} leaves the clusters unchanged.
+Alternatively, provide explicitly selected nonoverlapping clades
 of a rooted tree. A clade is a tree node number or a character vector of all
 descendant tip labels. Selected clades must cover all observed taxa.
 }

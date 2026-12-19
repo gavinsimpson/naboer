@@ -34,6 +34,8 @@
 
 ## Bug fixes
 
+* Resolve tied phylogenetic distances in tree tip order so shuffling
+  observations leaves the same taxa together.
 * Allow for rounding at positive phylogenetic distance and cluster height
   cut-offs. A cut-off of zero still requires an exact match. Recheck the
   order of tree edges before calculating distances.

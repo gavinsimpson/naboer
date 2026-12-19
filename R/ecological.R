@@ -145,7 +145,9 @@ phylogenetic_window <- function(tree, taxon, radius) {
 #' Construct phylogenetic cross-validation folds
 #'
 #' Supply `v` or `height` to cut complete-linkage clustering of patristic
-#' distances. Alternatively, provide explicitly selected nonoverlapping clades
+#' distances. Ties are resolved in tree tip order, so rearranging the rows
+#' of `data` leaves the clusters unchanged.
+#' Alternatively, provide explicitly selected nonoverlapping clades
 #' of a rooted tree. A clade is a tree node number or a character vector of all
 #' descendant tip labels. Selected clades must cover all observed taxa.
 #'
@@ -159,7 +161,7 @@ phylogenetic_folds <- function(data, tree, taxon, v = NULL, height = NULL,
                                clades = NULL, .by = NULL, id = NULL) {
   ctx <- prepare_data(data, by = rlang::enquo(.by), id = rlang::enquo(id))
   taxa <- observed_taxa(ctx, tree, rlang::enquo(taxon))
-  observed <- unique(taxa)
+  observed <- tree$tip.label[tree$tip.label %in% taxa]
   if (!is.null(clades)) {
     if (!is.null(v) || !is.null(height)) {
       abort_naboer("Use `clades` alone, or choose exactly one of `v` and `height`.")

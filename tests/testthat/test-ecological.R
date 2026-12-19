@@ -262,3 +262,15 @@ test_that("phylogenetic radii and cluster heights include decimal boundaries", {
     if (limit == 0) expect_identical(assessment_indices(g), as.list(1:4))
   }
 })
+
+test_that("ties in clustering are resolved in tree tip order", {
+  skip_if_not_installed("ape")
+  tree <- ape::read.tree(text = "(a:1,b:1,c:1,d:1);")
+  groups <- function(taxa) {
+    x <- data.frame(taxon = taxa)
+    f <- phylogenetic_folds(x, tree, taxon, v = 2)
+    sort(vapply(assessment_indices(f), function(i) paste(sort(taxa[i]), collapse = ""), ""))
+  }
+  expect_identical(groups(letters[1:4]), groups(letters[4:1]))
+  expect_identical(groups(letters[1:4]), groups(letters[c(3, 1, 4, 2)]))
+})
