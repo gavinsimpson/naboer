@@ -108,6 +108,28 @@ memory than storing the design. With `ggplot2` loaded, plot observation roles
 against row numbers with `autoplot(co2_folds, folds = 1)`. Add
 `data = co2_monthly` to plot against dates.
 
+## Refit one fold at a time
+
+You can refit a model without keeping a copy of every training set.
+Here we fit a trend and a monthly effect three times. Each fit leaves out
+the target month and its neighbours. We keep only the prediction error
+for the target month.
+
+```{r selected-refits}
+chosen <- c(1, 234, 468)
+errors <- vapply(chosen, function(i) {
+  train <- analysis_indices(co2_folds, folds = i)[[1]]
+  test <- assessment_indices(co2_folds, folds = i)[[1]]
+  fit <- lm(concentration ~ year + factor(month), data = co2_monthly[train, ])
+  predicted <- predict(fit, newdata = co2_monthly[test, ])
+  co2_monthly$concentration[test] - predicted
+}, numeric(1))
+tibble(fold = chosen, error_ppm = errors)
+```
+
+These three errors illustrate the calculation. To summarise performance
+over the whole record, repeat it for every target month.
+
 ## Exporting to mgcv
 
 `mgcv` takes a list called `nei`. It contains all the omission and assessment
