@@ -17,6 +17,7 @@ library("tibble")
 library("mgcv")
 library("units")
 
+have_ggplot <- requireNamespace("ggplot2", quietly = TRUE)
 have_spatial <- requireNamespace("sf", quietly = TRUE)
 have_cubble <- have_spatial && requireNamespace("cubble", quietly = TRUE)
 have_gratia <- have_cubble && requireNamespace("gratia", quietly = TRUE)
@@ -88,7 +89,7 @@ residual dependence extends.
 ```{r weather-neighbourhoods, eval=have_cubble}
 weather_window <- spatial_window(set_units(100, "km"))
 weather_folds <- neighbourhoods(weather_points, spatial = weather_window)
-range(lengths(omission_indices(weather_folds)))
+summary(weather_folds)$omission_size
 ```
 
 Fit temperature as a function of elevation and a smooth surface over easting
@@ -203,7 +204,10 @@ as_tibble(site_folds, folds = 1:3)
 ```
 
 Distance windows use the original geometries, including lines and polygons.
-Supply valid, non-empty geometries with a declared CRS. For longitude and
+Supply valid, non-empty geometries with a declared CRS. Distances and grids
+use horizontal coordinates only. If your data use Earth-centred, three-dimensional
+coordinates, transform them to a geographic or projected CRS first.
+For longitude and
 latitude, `naboer` uses the current spherical or ellipsoidal distance setting in
 `sf`, as selected by `sf_use_s2()`.
 
@@ -254,7 +258,8 @@ surface distances may vary across a large study area.
 
 Before creating a grid, `naboer` checks its estimated memory use against the
 `naboer.max_bytes` option, which defaults to 1 GiB. A larger cell size or a
-smaller study extent reduces the number of cells.
+smaller study extent reduces the number of cells. For points on a square
+grid, naboer only needs to store the edges along each axis.
 
 ## Repeated station observations
 
@@ -267,9 +272,10 @@ observations$date <- rep(as.Date("2024-01-01") + 0:9, nrow(sites))
 ```
 
 Reuse the 200-metre spatial window and add a one-day window on either side of
-the assessment date. With `combine = "intersection"`, a record is omitted from
-training if it is close in both space and time. With `combine = "union"`,
-closeness in either dimension is sufficient.
+the assessment date. Suppose we predict day 5 at site `b` (row 15).
+With `combine = "intersection"` we leave out days 4 to 6 at sites `a` and
+`b`. With `combine = "union"` we leave out every day at those two sites,
+plus days 4 to 6 at all the other sites.
 
 ```{r joint-window, eval=have_spatial}
 day_window <- temporal_window(time_span(1, "days"))
@@ -278,6 +284,12 @@ joint <- neighbourhoods(
   key = site, index = date,
   spatial = site_window, temporal = day_window, combine = "intersection"
 )
+either <- neighbourhoods(
+  observations,
+  key = site, index = date,
+  spatial = site_window, temporal = day_window, combine = "union"
+)
+as_tibble(either, folds = 15)
 ```
 
 Inspect an assessment on the first day at site `a`, the fifth day at site `b`
@@ -286,6 +298,13 @@ records from both sites. The fold at site `f` omits records from that site alone
 
 ```{r joint-folds, eval=have_spatial}
 as_tibble(joint, folds = c(1, 15, 60))
+```
+
+To see all ten visits at each location, put the date on the horizontal
+axis. Locations 1 to 6 correspond to sites `a` to `f` in order.
+
+```{r joint-time-plot, eval=have_spatial && have_ggplot, fig.height=3, fig.alt="Day 5 at site b is scored. The other five visits on days 4 to 6 at sites a and b are omitted."}
+ggplot2::autoplot(joint, folds = 15, data = observations, view = "time")
 ```
 
 Temporal windows can span stations by default. Use `within = "key"` to limit
