@@ -39,6 +39,8 @@ test_that("environmental clustering scales predictors and preserves RNG state", 
 test_that("environmental clustering reports numerically unrepresentable scales", {
   x <- tibble::tibble(a = c(1, 2, 3, 4) * 1e-300)
   expect_error(environmental_folds(x, a, v = 2), "Rescale extreme")
+  x <- data.frame(a = c(0, 0, 1e200, 1e200), z = c(0, 0.1, 0, 0.1))
+  expect_error(environmental_folds(x, c(a, z), v = 2), "Rescale extreme")
 })
 
 test_that("phylogenetic radius agrees with full-tree distances after pruning", {

@@ -93,9 +93,11 @@ environmental_folds <- function(data, predictors = NULL, v = NULL,
       }
       x <- x[, keep, drop = FALSE]
       if (standardise) x <- scale(x)
-      if (any(!is.finite(x))) {
+      # An infinite scale can turn an entire predictor into finite zeros.
+      if (standardise && (any(!is.finite(attr(x, "scaled:scale"))) ||
+        any(attr(x, "scaled:scale") <= 0) || any(!is.finite(x)))) {
         abort_naboer(paste0(
-          "Standardising environmental predictors produced nonfinite values. ",
+          "Environmental predictors could not be standardised reliably. ",
           "Rescale extreme predictor values before clustering."
         ))
       }

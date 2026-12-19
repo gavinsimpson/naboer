@@ -34,6 +34,8 @@
 
 ## Bug fixes
 
+* Report a scaling error if an extreme predictor would silently disappear
+  from environmental clustering.
 * Reject geocentric coordinates for two-dimensional spatial calculations.
   Height and measure values are kept in the original data.
 * Resolve tied phylogenetic distances in tree tip order so shuffling
