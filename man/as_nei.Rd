@@ -50,4 +50,15 @@ fold is exported without a sampling field.
 For nonsingleton omissions, sampling by count requires mgcv 1.9-5 or later
 because 1.9-4 samples packed endpoints instead of fold numbers. With 1.9-4,
 use at least two explicit fold numbers or use all folds.
+
+The adjustment for dependence assumes each observation has a fold of
+its own, neighbours are reciprocal and residual correlation beyond the
+neighbourhood is negligible. Use \code{\link[=check_reciprocity]{check_reciprocity()}} to check pairs.
+One-way neighbours can still be useful for choosing smoothness.
+In \code{gam()}, \code{jackknife = FALSE} selects standard Bayesian covariance,
+which does not account for residual dependence. With mgcv 1.9-5 the
+default adjustment can count an offset twice. In discrete \code{bam()}, check
+that prediction standard errors are finite and the covariance matrix has
+no substantially negative eigenvalues. Sampling just one fold can give a
+warning when mgcv takes the maximum of an empty vector.
 }

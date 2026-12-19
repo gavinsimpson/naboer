@@ -119,3 +119,16 @@ test_that("maps draw assessments last and time panels preserve the fold order", 
   expect_equal(length(unique(ggplot2::layer_data(q)$y)), 2L)
   expect_identical(q$labels$x, "time")
 })
+
+test_that("reciprocity checks count actual pairs regardless of fold order", {
+  x <- data.frame(day = as.Date(c("2024-02-29", "2024-03-30", "2024-05-01")))
+  f <- neighbourhoods(x, index = day, temporal = temporal_window(time_span(1, "months", "calendar")))
+  expect_equal(check_reciprocity(f)$examples, tibble::tibble(assessed = 2L, omitted = 1L))
+  perm <- custom_folds(x, as.list(3:1), list(3L, 1:2, 1L))
+  expect_identical(check_reciprocity(f), check_reciprocity(perm))
+  expect_equal(check_reciprocity(perm, 0)$one_way, 1)
+  expect_equal(nrow(check_reciprocity(perm, 0)$examples), 0)
+  expect_equal(check_reciprocity(loo_folds(x))$one_way, 0)
+  expect_error(check_reciprocity(custom_folds(x, list(1L, 1L, 3L))), "once")
+  expect_error(check_reciprocity(custom_folds(x, list(1:2, 3L))), "once")
+})

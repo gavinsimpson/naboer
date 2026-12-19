@@ -34,6 +34,7 @@ reference:
       - as_nei
       - validate_folds
       - validate_nei
+      - check_reciprocity
       - as_rset
   - title: Data
     contents:

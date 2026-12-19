@@ -2,6 +2,8 @@
 
 ## New features
 
+* Use `check_reciprocity()` to count one-way neighbourhood pairs and see
+  examples before interpreting standard errors.
 * Use `view = "time"` in fold plots to see visits to the same location
   at different times.
 * Added cross-validation folds with separate assessment and omission

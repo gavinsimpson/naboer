@@ -164,3 +164,49 @@ autoplot.naboer_folds <- function(object, folds = 1L, ..., data = NULL, view = c
     ggplot2::labs(colour = "Role", x = xlab, y = ylab) +
     ggplot2::theme_minimal()
 }
+
+#' Check whether neighbourhoods are reciprocal
+#'
+#' A pair is one-way if scoring row `i` leaves out row `j`, but scoring
+#' row `j` keeps row `i` in the fit. This checks the actual omissions.
+#' It does not change any folds. Checking all pairs can take time for
+#' large neighbourhoods.
+#' @param x A fold design assessing each observation once in a fold of its own.
+#' @param examples Maximum number of one-way pairs to show.
+#' @return A list with the count `one_way` and an `examples` tibble of
+#'   observation row numbers, with columns `assessed` and `omitted`.
+#' @seealso [as_nei()]
+#' @examples
+#' d <- data.frame(day = as.Date(c("2024-02-29", "2024-03-30", "2024-05-01")))
+#' month <- time_span(1, "months", "calendar")
+#' f <- neighbourhoods(d, index = day, temporal = temporal_window(month))
+#' check_reciprocity(f)
+#' @export
+check_reciprocity <- function(x, examples = 5L) {
+  validate_folds(x)
+  examples <- check_count(examples, "examples", 0L)
+  n <- x$ctx$n
+  if (index_nfold(x$assessment) != n || any(index_sizes(x$assessment) != 1L)) {
+    abort_naboer("Assess each observation once in a fold of its own.")
+  }
+  focal <- vapply(seq_len(n), function(i) index_get(x$assessment, i), integer(1))
+  if (anyDuplicated(focal)) abort_naboer("Assess each observation once in a fold of its own.")
+  fold <- order(focal)
+  total <- 0
+  assessed <- omitted <- integer()
+  for (i in seq_len(n)) {
+    neighbours <- index_get(x$omission, fold[[i]])
+    neighbours <- neighbours[neighbours != i]
+    reverse <- vapply(fold[neighbours], function(j) {
+      index_contains(x$omission, j, i)
+    }, logical(1))
+    missing <- neighbours[!reverse]
+    total <- total + length(missing)
+    if (length(assessed) < examples && length(missing)) {
+      take <- head(missing, examples - length(assessed))
+      assessed <- c(assessed, rep.int(i, length(take)))
+      omitted <- c(omitted, take)
+    }
+  }
+  list(one_way = total, examples = tibble::tibble(assessed = assessed, omitted = omitted))
+}

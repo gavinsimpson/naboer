@@ -248,6 +248,16 @@ outside each neighbourhood. Reciprocity means that whenever row `j` is in
 row `i`'s neighbourhood, row `i` is also in row `j`'s. Asymmetric windows can
 still define a cross-validation score.
 
+Even a month on each side can give one-way pairs. From 30 March a month
+back reaches 29 February. From 29 February a month ahead reaches only
+29 March. Check the actual rows before interpreting the standard errors.
+
+```{r reciprocal-pairs}
+dates <- data.frame(day = as.Date(c("2024-02-29", "2024-03-30", "2024-05-01")))
+month <- time_span(1, "months", "calendar")
+check_reciprocity(neighbourhoods(dates, index = day, temporal = temporal_window(month)))
+```
+
 On affected mgcv releases, `as_nei()` puts folds in data row order for
 covariance calculations when each observation has exactly one fold assessing
 it alone. It also translates any explicit sample numbers to that order. On
