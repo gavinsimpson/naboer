@@ -444,6 +444,47 @@ forecast_boundary <- function(bound, values, span) {
   bound
 }
 
+# Only steps whose horizon can contain an observation are worth testing.
+# Round the step limits outwards, then use the usual boundary checks.
+elapsed_forecast_origins <- function(x, values, initial, step, gap, horizon) {
+  start <- temporal_seconds(initial)
+  stride <- temporal_seconds(step)
+  delay <- temporal_seconds(gap)
+  width <- temporal_seconds(horizon)
+  distance <- values - values[1L] - start - delay
+  last <- tail(distance, 1L) - width
+  if (last < -elapsed_tolerance(values[1L], tail(values, 1L), width, start)) {
+    return(x[FALSE])
+  }
+  if (values[1L] + (start + stride) <= values[1L] + start) {
+    abort_naboer("The forecast `step` does not advance to a distinct instant.", "time")
+  }
+  lo <- pmax(0, floor((distance - width) / stride) - 1)
+  hi <- pmin(ceiling(last / stride) + 1, ceiling(distance / stride) + 1)
+  keep <- lo <= hi
+  lo <- lo[keep]
+  hi <- hi[keep]
+  if (!length(lo)) return(x[FALSE])
+  # Merge overlapping step ranges so repeated times never duplicate a fold.
+  separate <- lo[-1L] > head(hi, -1L) + 1
+  lo <- lo[c(TRUE, separate)]
+  hi <- hi[c(separate, TRUE)]
+  if (any(!is.finite(hi)) || sum(hi - lo + 1) > .Machine$integer.max) {
+    abort_naboer("Too many forecast origins.")
+  }
+  k <- unlist(Map(seq.int, lo, hi), use.names = FALSE)
+  origin <- temporal_add_seconds(x[1L], start + k * stride)
+  adjusted <- forecast_boundary(temporal_numeric(origin), values, step)
+  match_row <- match(adjusted, values)
+  hit <- !is.na(match_row)
+  origin[hit] <- x[match_row[hit]]
+  if (any(diff(adjusted) <= 0)) {
+    abort_naboer("The forecast `step` does not advance to a distinct instant.", "time")
+  }
+  end <- temporal_numeric(temporal_shift(temporal_shift(origin, gap), horizon))
+  origin[forecast_boundary(end, values, horizon) <= tail(values, 1L)]
+}
+
 #' Construct rolling-origin forecasting folds
 #'
 #' The origin is the last time the model can use for training in this group.
@@ -548,6 +589,8 @@ forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
     } else {
       if (explicit) {
         origin <- origins
+      } else if (all(vapply(list(initial, step, gap, horizon), function(s) s$type == "elapsed", logical(1)))) {
+        origin <- elapsed_forecast_origins(xx, values, initial, step, gap, horizon)
       } else {
         last <- xx[n]
         first <- forecast_shift(xx[1L], initial, last)

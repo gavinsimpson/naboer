@@ -36,6 +36,8 @@
 
 ## User visible changes
 
+* Forecasts skip empty stretches of elapsed time and read training rows
+  directly from the stored intervals.
 * Spatial searches check distances in batches and look up nearby sites
   within each group directly.
 * The minimum supported R version is now 4.4.0.

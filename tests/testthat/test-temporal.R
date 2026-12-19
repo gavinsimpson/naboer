@@ -633,3 +633,17 @@ test_that("forecast training intervals preserve other domains and original posit
   expected <- lapply(omission_indices(f, pick), function(i) setdiff(seq_len(nrow(x)), i))
   expect_identical(analysis_indices(f, pick), expected)
 })
+
+test_that("elapsed schedules skip empty time and preserve overlapping horizons", {
+  x <- data.frame(time = c(0, 1, 1e9))
+  f <- forecast_folds(x, index = time, initial = time_span(1), horizon = time_span(1))
+  expect_equal(f$spec$origins, 1e9 - 1)
+  expect_identical(assessment_indices(f), list(3L))
+  x <- data.frame(time = c(0, 10, 10, 11, 25, 30))
+  g <- forecast_folds(x, index = time, initial = time_span(1), step = time_span(2),
+    gap = time_span(1), horizon = time_span(5))
+  times <- seq(1, 24, by = 2)
+  sets <- lapply(times, function(t) which(x$time > t + 1 & x$time <= t + 6))
+  expect_equal(g$spec$origins, times[lengths(sets) > 0L])
+  expect_identical(assessment_indices(g), sets[lengths(sets) > 0L])
+})
