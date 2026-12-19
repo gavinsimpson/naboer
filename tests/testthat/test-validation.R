@@ -189,3 +189,15 @@ test_that("empty folds use offsets, never descending component ranges", {
   expect_error(index_get(x, 1), class = "naboer_error_indices")
   expect_error(pack_index(x), class = "naboer_error_indices")
 })
+
+test_that("packing preserves order, empty offsets and segment boundaries", {
+  x <- structure(
+    list(start = c(1L, 4L, 3L), end = c(2L, 4L, 4L), order = 4:1,
+      ends = c(0, 2, 2, 3), sizes = c(0, 3, 0, 2)),
+    class = c("naboer_multiranges", "naboer_index")
+  )
+  expect_invisible(validate_index(x, 4L))
+  expect_identical(pack_index(x), list(values = c(1L, 3L, 4L, 1L, 2L), ends = c(0L, 3L, 3L, 5L)))
+  expect_identical(pack_index(x, 4:1)$values, c(1L, 2L, 1L, 3L, 4L))
+  expect_identical(pack_index(list_index(list(c(3L, 1L), 2L)))$values, c(1L, 3L, 2L))
+})

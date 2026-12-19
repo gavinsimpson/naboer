@@ -155,8 +155,51 @@ index_contains <- function(x, i, candidates) {
   candidates %in% index_get(x, i)
 }
 
-pack_index <- function(x, folds = NULL) {
-  sizes <- index_sizes(x)
+# Expand consecutive segments in bounded groups of folds. When a permutation
+# is present, sort the original row numbers separately within each fold.
+pack_ranges <- function(x, sizes) {
+  multiple <- inherits(x, "naboer_multiranges")
+  ends <- as.integer(cumsum(sizes))
+  values <- integer(sum(sizes))
+  for (folds in split(seq_along(ends), ends %/% 250000L)) {
+    first <- folds[[1L]]
+    last <- tail(folds, 1L)
+    offset <- if (first == 1L) 0 else ends[first - 1L]
+    if (multiple) {
+      previous <- if (first == 1L) 0 else x$ends[first - 1L]
+      ranges <- previous + seq_len(x$ends[last] - previous)
+      widths <- x$end[ranges] - x$start[ranges] + 1
+      totals <- c(0, cumsum(as.double(widths)))
+      actual <- diff(c(0, totals[x$ends[folds] - previous + 1]))
+      if (any(widths <= 0) || anyNA(actual) || any(actual != sizes[folds])) {
+        abort_naboer("Membership size does not match stored indices.", "indices")
+      }
+    } else {
+      ranges <- folds
+      widths <- sizes[folds]
+    }
+    if (ends[last] == offset) next
+    rows <- sequence(widths, from = x$start[ranges])
+    if (!is.null(x$order)) {
+      rows <- x$order[rows]
+      group <- rep.int(folds, sizes[folds])
+      rows <- rows[order(group, rows, method = "radix")]
+    }
+    values[seq.int(offset + 1, ends[last])] <- rows
+  }
+  list(values = values, ends = ends)
+}
+
+pack_index <- function(x, folds = NULL, sizes = index_sizes(x)) {
+  if (is.null(folds)) {
+    if (inherits(x, "naboer_ranges") && is.null(x$order) && identical(x$start, x$end)) {
+      return(list(values = as.integer(x$start), ends = seq_along(x$start)))
+    }
+    if (inherits(x, "naboer_packed") && all(which(diff(x$values) < 0) %in% x$ends)) {
+      return(list(values = as.integer(x$values), ends = as.integer(x$ends)))
+    }
+    if (inherits(x, c("naboer_ranges", "naboer_multiranges"))) return(pack_ranges(x, sizes))
+  }
   if (is.null(folds)) {
     folds <- seq_along(sizes)
   } else {
@@ -170,7 +213,10 @@ pack_index <- function(x, folds = NULL) {
     k <- sizes[[i]]
     rows <- index_get(x, folds[[i]])
     if (length(rows) != k) abort_naboer("Membership size does not match stored indices.", "indices")
-    if (k) values[seq.int(pos + 1, pos + k)] <- sort(rows)
+    if (k) {
+      if (!inherits(x, c("naboer_multiranges", "naboer_combined"))) rows <- sort.int(rows)
+      values[seq.int(pos + 1, pos + k)] <- rows
+    }
     pos <- pos + k
   }
   list(values = values, ends = as.integer(cumsum(sizes)))

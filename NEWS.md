@@ -36,6 +36,8 @@
 
 ## User visible changes
 
+* Exporting large designs to mgcv now reuses packed row numbers and
+  expands time intervals in batches.
 * Forecasts skip empty stretches of elapsed time and read training rows
   directly from the stored intervals.
 * Spatial searches check distances in batches and look up nearby sites

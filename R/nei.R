@@ -63,11 +63,12 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
   if (!is.numeric(max_bytes) || length(max_bytes) != 1L || is.na(max_bytes) || max_bytes < 0) abort_naboer("`max_bytes` must be nonnegative or Inf.")
   omission_sizes <- index_sizes(x$omission)
   check_nei_scalar_sample(sample, omission_sizes, version)
-  lengths <- c(sum(index_sizes(x$assessment)), sum(omission_sizes))
+  assessment_sizes <- index_sizes(x$assessment)
+  lengths <- c(sum(assessment_sizes), sum(omission_sizes))
   if (any(lengths > .Machine$integer.max) || m > .Machine$integer.max) abort_naboer("The packed structure exceeds mgcv's integer index limit. Reduce the number or width of folds.", "overflow")
   bytes <- 4 * (sum(lengths) + 2 * m)
   if (bytes > max_bytes) abort_naboer(sprintf("Packed nei requires approximately %.1f MiB, exceeding `max_bytes`. Reduce the design or explicitly raise the limit.", bytes / 1024^2), "memory")
-  d <- pack_index(x$assessment)
+  d <- pack_index(x$assessment, sizes = assessment_sizes)
   fold_order <- NULL
   if (needs_covariance_workaround && nei_complete_focal(d$values, d$ends, x$ctx$n)) {
     # With one assessment per observation, the assessment value identifies
@@ -79,11 +80,13 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
       d$values <- rows
     }
   }
-  a <- pack_index(x$omission, folds = fold_order)
+  a <- if (identical(x$assessment, x$omission)) d else
+    pack_index(x$omission, folds = fold_order, sizes = omission_sizes)
   out <- list(a = a$values, ma = a$ends, d = d$values, md = d$ends)
   if (!is.null(sample)) out$sample <- sample
   if (!is.null(jackknife)) out$jackknife <- jackknife
-  validate_nei_version(out, x$ctx$n, version)
+  # validate_folds() already checked membership before packing.
+  validate_nei_version(out, x$ctx$n, version, membership_checked = TRUE)
   out
 }
 
@@ -102,7 +105,7 @@ validate_nei <- function(x, n) {
   validate_nei_version(x, n, nei_mgcv_version())
 }
 
-validate_nei_version <- function(x, n, version) {
+validate_nei_version <- function(x, n, version, membership_checked = FALSE) {
   n <- check_count(n, "n", 2L)
   required <- c("a", "ma", "d", "md")
   if (!is.list(x) || !all(required %in% names(x))) abort_naboer("Supply all of a, ma, d and md.", "structure")
@@ -119,7 +122,7 @@ validate_nei_version <- function(x, n, version) {
     abort_naboer("Packed endpoints or observation bounds are invalid.", "indices")
   }
   check_nei_fold_count(length(x$ma))
-  for (i in seq_along(x$ma)) {
+  if (!membership_checked) for (i in seq_along(x$ma)) {
     a <- x$a[seq.int(if (i == 1L) 1L else x$ma[[i - 1L]] + 1L, x$ma[[i]])]
     d <- x$d[seq.int(if (i == 1L) 1L else x$md[[i - 1L]] + 1L, x$md[[i]])]
     if (anyDuplicated(a) || anyDuplicated(d) || !all(d %in% a) || length(a) >= n) abort_naboer("Invalid assessment/omission membership or empty analysis set.", "indices")
