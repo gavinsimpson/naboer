@@ -236,5 +236,15 @@ omission_indices <- function(x, folds = NULL) {
 #' @rdname assessment_indices
 #' @export
 analysis_indices <- function(x, folds = NULL) {
-  lapply(fold_selection(x, folds), function(i) setdiff(seq_len(x$ctx$n), index_get(x$omission, i)))
+  selected <- fold_selection(x, folds)
+  o <- x$omission
+  if (inherits(o, "naboer_temporal_complement")) {
+    return(lapply(selected, function(i) {
+      training <- seq.int(o$start[[i]], o$end[[i]])
+      before <- seq_len(o$domain_start[[i]] - 1L)
+      after <- o$domain_end[[i]] + seq_len(x$ctx$n - o$domain_end[[i]])
+      sort.int(o$order[c(before, training, after)])
+    }))
+  }
+  lapply(selected, function(i) setdiff(seq_len(x$ctx$n), index_get(o, i)))
 }

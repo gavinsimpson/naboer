@@ -624,3 +624,12 @@ test_that("the first forecast origin uses the initial span's DST policy", {
   expect_identical(analysis_indices(folds), list(1:2, 1:6))
   expect_identical(assessment_indices(folds), list(3L, 7L))
 })
+
+test_that("forecast training intervals preserve other domains and original positions", {
+  x <- data.frame(day = rep(c(7, 3, 5, 1, 2, 6, 4), each = 3), group = 1:3)
+  f <- forecast_folds(x, index = day, .by = group, window = "sliding",
+    origins = c(2, 4), lookback = time_span(2), horizon = time_span(1))
+  pick <- c(5, 3, 1, 6)
+  expected <- lapply(omission_indices(f, pick), function(i) setdiff(seq_len(nrow(x)), i))
+  expect_identical(analysis_indices(f, pick), expected)
+})
