@@ -128,7 +128,10 @@ environmental_folds <- function(data, predictors = NULL, v = NULL,
 #' Specify a phylogenetic neighbourhood
 #'
 #' Distances use branch lengths between observed taxa, not distances between
-#' replicated observation rows. Unused tree tips are allowed.
+#' replicated observation rows. Unused tree tips are allowed. Radius searches
+#' use the taxa in each domain. Clustering uses all observed taxa. The
+#' `naboer.max_bytes` estimate includes the pruned tree's internal nodes
+#' and two tip matrices. Temporary copies can require additional memory.
 #'
 #' @param tree An `ape` phylogenetic tree with finite, nonnegative branch lengths.
 #' @param taxon Column containing tree tip labels, using tidy selection.
@@ -225,28 +228,21 @@ phylogenetic_membership <- function(ctx, window) {
   }
   matched <- observed_taxa(ctx, window$tree, window$taxon)
   taxa <- matched$labels
-  observed <- unique(taxa)
-  distances <- taxa_distances(window$tree, observed)
   limit <- phylogenetic_limit(window$radius)
-  taxa_id <- match(taxa, observed)
   # Search among taxa once, then reuse each taxon's set for replicated rows.
   lookup <- group_ids(
-    tibble::tibble(domain = ctx$domains, taxon = taxa_id),
+    tibble::tibble(domain = ctx$domains, taxon = taxa),
     c("domain", "taxon")
   )
   membership <- vector("list", max(lookup))
-  for (domain in unique(ctx$domains)) {
-    domain_rows <- which(ctx$domains == domain)
-    by_taxon <- split(domain_rows, taxa_id[domain_rows])
-    for (j in names(by_taxon)) {
-      near <- which(distances[as.integer(j), ] <= limit)
-      neighbours <- sort.int(unlist(
-        by_taxon[intersect(
-          names(by_taxon),
-          as.character(near)
-        )],
-        use.names = FALSE
-      ))
+  for (domain_rows in split(seq_len(ctx$n), ctx$domains)) {
+    local <- taxa[domain_rows]
+    observed <- unique(local)
+    distances <- taxa_distances(window$tree, observed)
+    by_taxon <- split(domain_rows, match(local, observed))
+    for (j in seq_along(by_taxon)) {
+      near <- which(distances[j, ] <= limit)
+      neighbours <- sort.int(unlist(by_taxon[near], use.names = FALSE))
       membership[[lookup[[by_taxon[[j]][[1L]]]]]] <- neighbours
     }
   }
@@ -326,18 +322,24 @@ observed_taxa <- function(ctx, tree, taxon) {
 taxa_distances <- function(tree, taxa) {
   # Prune before computing the dense taxon matrix: unused tips can be numerous.
   n <- length(taxa)
-  if (8 * as.double(n)^2 > getOption("naboer.max_bytes", 1024^3)) {
-    abort_naboer("Taxon distances exceed `getOption('naboer.max_bytes')`; reduce the tree or raise the limit.",
-      class = "allocation"
-    )
+  limit <- getOption("naboer.max_bytes", 1024^3)
+  if (!is.numeric(limit) || length(limit) != 1L || is.na(limit) || limit < 0) {
+    abort_naboer("`naboer.max_bytes` must be nonnegative or Inf.")
   }
   if (n == 1L) {
+    if (limit < 8) abort_naboer("Taxon distances exceed `naboer.max_bytes`.", "allocation")
     return(matrix(0, 1L, 1L, dimnames = list(taxa, taxa)))
   }
   # Edge rows may have been rearranged without updating ape's cached order.
   attr(tree, "order") <- NULL
   tree <- ape::reorder.phylo(tree, order = "cladewise")
   pruned <- ape::keep.tip(tree, taxa)
+  # ape computes distances for all nodes, then we subset and order the tips.
+  bytes <- 8 * ((as.double(n) + pruned$Nnode)^2 + 2 * as.double(n)^2)
+  if (bytes > limit) {
+    abort_naboer("Taxon distance matrices exceed `naboer.max_bytes`. Reduce the tree or raise the limit.",
+      class = "allocation")
+  }
   ape::cophenetic.phylo(pruned)[taxa, taxa, drop = FALSE]
 }
 

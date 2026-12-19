@@ -276,3 +276,19 @@ test_that("ties in clustering are resolved in tree tip order", {
   expect_identical(groups(letters[1:4]), groups(letters[4:1]))
   expect_identical(groups(letters[1:4]), groups(letters[c(3, 1, 4, 2)]))
 })
+
+test_that("tree budgets include internal nodes and radius searches use local taxa", {
+  skip_if_not_installed("ape")
+  tree <- ape::read.tree(text = "((a:1,b:1):2,(c:1,d:1):2);")
+  x <- data.frame(taxon = letters[1:4], site = c(1, 1, 2, 2))
+  old <- options(naboer.max_bytes = 160)
+  on.exit(options(old))
+  expect_error(phylogenetic_folds(x, tree, taxon, v = 2), class = "naboer_error_allocation")
+  w <- phylogenetic_window(tree, taxon, 2)
+  expect_equal(omission_indices(neighbourhoods(x, phylogenetic = w, .by = site)),
+    list(1:2, 1:2, 3:4, 3:4))
+  for (bad in list(-1, NA_real_, c(1, 2), "a")) {
+    options(naboer.max_bytes = bad)
+    expect_error(taxa_distances(tree, "a"), "nonnegative")
+  }
+})

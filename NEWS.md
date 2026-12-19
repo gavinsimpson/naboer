@@ -36,6 +36,8 @@
 
 ## User visible changes
 
+* Phylogenetic memory checks include internal nodes and temporary tip
+  matrices. Radius searches use only taxa observed in each domain.
 * Exporting large designs to mgcv now reuses packed row numbers and
   expands time intervals in batches.
 * Forecasts skip empty stretches of elapsed time and read training rows

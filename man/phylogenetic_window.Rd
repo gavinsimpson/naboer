@@ -18,5 +18,8 @@ A phylogenetic window specification for \code{\link[=neighbourhoods]{neighbourho
 }
 \description{
 Distances use branch lengths between observed taxa, not distances between
-replicated observation rows. Unused tree tips are allowed.
+replicated observation rows. Unused tree tips are allowed. Radius searches
+use the taxa in each domain. Clustering uses all observed taxa. The
+\code{naboer.max_bytes} estimate includes the pruned tree's internal nodes
+and two tip matrices. Temporary copies can require additional memory.
 }
