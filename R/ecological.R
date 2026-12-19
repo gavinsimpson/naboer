@@ -195,7 +195,7 @@ phylogenetic_folds <- function(data, tree, taxon, v = NULL, height = NULL,
     }
     distances <- taxa_distances(tree, observed)
     clusters <- stats::hclust(stats::as.dist(distances), method = "complete")
-    assignments <- stats::cutree(clusters, k = v, h = height)
+    assignments <- stats::cutree(clusters, k = v, h = phylogenetic_limit(height))
     block <- unname(assignments[match(taxa, observed)])
   }
   group_folds_from_blocks(
@@ -207,6 +207,11 @@ phylogenetic_folds <- function(data, tree, taxon, v = NULL, height = NULL,
   )
 }
 
+# Allow rounding when adding branch lengths. Zero remains exact.
+phylogenetic_limit <- function(x) {
+  if (!is.null(x)) min(x + (8 * .Machine$double.eps) * x, .Machine$double.xmax)
+}
+
 phylogenetic_membership <- function(ctx, window) {
   if (!inherits(window, "naboer_phylogenetic_window")) {
     abort_naboer("`phylogenetic` must be created with phylogenetic_window().")
@@ -214,6 +219,7 @@ phylogenetic_membership <- function(ctx, window) {
   taxa <- observed_taxa(ctx, window$tree, window$taxon)
   observed <- unique(taxa)
   distances <- taxa_distances(window$tree, observed)
+  limit <- phylogenetic_limit(window$radius)
   taxa_id <- match(taxa, observed)
   # Search among taxa once, then reuse each taxon's set for replicated rows.
   lookup <- group_ids(
@@ -225,7 +231,7 @@ phylogenetic_membership <- function(ctx, window) {
     domain_rows <- which(ctx$domains == domain)
     by_taxon <- split(domain_rows, taxa_id[domain_rows])
     for (j in names(by_taxon)) {
-      near <- which(distances[as.integer(j), ] <= window$radius)
+      near <- which(distances[as.integer(j), ] <= limit)
       neighbours <- sort.int(unlist(
         by_taxon[intersect(
           names(by_taxon),

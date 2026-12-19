@@ -34,6 +34,8 @@
 
 ## Bug fixes
 
+* Allow for rounding at positive phylogenetic distance and cluster height
+  cut-offs. A cut-off of zero still requires an exact match.
 * On affected mgcv releases, export complete focal designs in observation order
   for covariance calculations. Preserve which folds are sampled and omit the
   sampling field when all folds are selected. Reject explicit jackknife

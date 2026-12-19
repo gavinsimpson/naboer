@@ -243,3 +243,18 @@ test_that("phylogenetic validation and memory guards are explicit", {
   on.exit(options(old))
   expect_error(taxa_distances(tree, c("a", "b")), "exceed", class = "naboer_error_allocation")
 })
+
+test_that("phylogenetic radii and cluster heights include decimal boundaries", {
+  skip_if_not_installed("ape")
+  tree <- ape::read.tree(text = "((a:0.1,b:0.2):2,(c:0,d:1e-20):1);")
+  x <- data.frame(taxon = tree$tip.label)
+  for (limit in c(0, 0.3 - 1e-12, 0.3, 0.3 + 1e-12)) {
+    f <- neighbourhoods(x, phylogenetic = phylogenetic_window(tree, taxon, limit))
+    g <- phylogenetic_folds(x, tree, taxon, height = limit)
+    expected <- if (limit >= 0.3) 1:2 else 1L
+    expect_identical(omission_indices(f, 1)[[1]], expected)
+    expect_identical(assessment_indices(g, 1)[[1]], expected)
+    expect_identical(omission_indices(f, 3)[[1]], if (limit == 0) 3L else 3:4)
+    if (limit == 0) expect_identical(assessment_indices(g), as.list(1:4))
+  }
+})
