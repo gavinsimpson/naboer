@@ -77,6 +77,9 @@ index_get <- function(x, i) {
       return(integer())
     }
     ranges <- seq.int(first, last)
+    if (any(x$end[ranges] < x$start[ranges])) {
+      abort_naboer("Empty component range in a multiple-range store.", "indices")
+    }
     pos <- unlist(Map(seq.int, x$start[ranges], x$end[ranges]), use.names = FALSE)
     return(sort(as.integer(x$order[pos])))
   }
@@ -165,7 +168,9 @@ pack_index <- function(x, folds = NULL) {
   pos <- 0
   for (i in seq_along(folds)) {
     k <- sizes[[i]]
-    if (k) values[seq.int(pos + 1, pos + k)] <- sort(index_get(x, folds[[i]]))
+    rows <- index_get(x, folds[[i]])
+    if (length(rows) != k) abort_naboer("Membership size does not match stored indices.", "indices")
+    if (k) values[seq.int(pos + 1, pos + k)] <- sort(rows)
     pos <- pos + k
   }
   list(values = values, ends = as.integer(cumsum(sizes)))
@@ -257,6 +262,7 @@ validate_index <- function(x, n) {
     if (!whole(x$lookup, 1, index_nfold(x$members))) fail()
   } else if (inherits(x, "naboer_multiranges")) {
     ranges(x)
+    if (any(x$end < x$start)) fail()
     permutation(x$order)
     endpoints(x$ends, length(x$start))
     if (!whole(x$sizes) || length(x$sizes) != length(x$ends)) fail()

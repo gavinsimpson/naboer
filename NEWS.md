@@ -36,6 +36,8 @@
 
 ## Bug fixes
 
+* Reject empty segments and inconsistent sizes in compressed fold indices
+  before they can change exported row numbers.
 * Draw assessed observations last on maps, label spatial axes and keep
   the requested panel order.
 * Keep the taxon column, cluster count, window settings and history of

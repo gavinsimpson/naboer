@@ -170,3 +170,22 @@ test_that("packed and combined stores cannot export corrupt membership", {
   broken$omission <- structure(list(), class = "naboer_index")
   expect_error(as_nei(broken), class = "naboer_error_indices")
 })
+
+test_that("empty folds use offsets, never descending component ranges", {
+  x <- structure(
+    list(start = 1L, end = 1L, order = 1:4, ends = c(1, 1), sizes = c(1, 0)),
+    class = c("naboer_multiranges", "naboer_index")
+  )
+  expect_invisible(validate_index(x, 4))
+  expect_identical(index_get(x, 2), integer())
+  expect_identical(pack_index(x)$ends, c(1L, 1L))
+  damaged <- x
+  damaged$sizes[1] <- 2
+  expect_error(pack_index(damaged), "size", class = "naboer_error_indices")
+  x$start <- c(1L, 4L)
+  x$end <- c(1L, 3L)
+  x$ends <- c(2, 2)
+  expect_error(validate_index(x, 4), class = "naboer_error_indices")
+  expect_error(index_get(x, 1), class = "naboer_error_indices")
+  expect_error(pack_index(x), class = "naboer_error_indices")
+})
