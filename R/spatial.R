@@ -387,7 +387,8 @@ cubble_data <- function(data) {
   key <- tsibble::key_vars(data)
   index <- cubble::index_var(data)
   nested <- inherits(data, "spatial_cubble_df")
-  spatial <- tibble::as_tibble(cubble::spatial(data))
+  spatial_face <- cubble::spatial(data)
+  spatial <- tibble::as_tibble(spatial_face)
   if (!length(key) || !all(key %in% names(spatial)) || anyDuplicated(spatial[key])) {
     abort_naboer("Cubble spatial keys must uniquely identify spatial records.", "alignment")
   }
@@ -417,28 +418,45 @@ cubble_data <- function(data) {
       .source_subrow = NA_integer_, .spatial_row = site
     )
   }
-  for (column in setdiff(names(spatial), names(long))) {
-    long[[column]] <- spatial[[column]][site]
+  active <- attr(spatial_face, "sf_column", exact = TRUE)
+  for (column in setdiff(names(spatial), key)) {
+    values <- vctrs::vec_slice(spatial[[column]], site)
+    target <- column
+    if (column %in% names(long)) {
+      # unfold() may already have copied a site field to every observation.
+      if (identical(long[[column]], values)) next
+      if (!inherits(values, "sfc")) {
+        abort_naboer(paste0(
+          "Spatial and temporal values differ for `", column,
+          "`. Rename one of the columns before combining the data."
+        ), "alignment")
+      }
+      used <- union(names(long), names(spatial))
+      target <- tail(make.unique(c(used, column)), 1L)
+      if (identical(active, column)) active <- target
+    }
+    long[[target]] <- values
   }
   if (!any(vapply(long, inherits, logical(1), "sfc"))) {
     need_package("sf")
     coords <- cubble::coords(data)
     if (length(coords) == 2L && all(coords %in% names(long))) {
-      original_crs <- tryCatch(sf::st_crs(data), error = function(e) sf::NA_crs_)
-      if (is.na(original_crs)) {
-        original_crs <- tryCatch(sf::st_crs(cubble::spatial(data)),
-          error = function(e) sf::NA_crs_
-        )
+      original_crs <- sf::st_crs(spatial_face)
+      if (is.na(original_crs)) original_crs <- sf::st_crs(data)
+      # Coordinate-only cubbles can store the CRS without an sf geometry.
+      declared <- attr(spatial_face, "crs", exact = TRUE)
+      if (is.na(original_crs) && !is.null(declared)) {
+        original_crs <- sf::st_crs(declared)
       }
+      active <- tail(make.unique(c(names(long), "geometry")), 1L)
       converted <- sf::st_as_sf(long,
         coords = coords, crs = original_crs,
-        remove = FALSE, na.fail = FALSE
+        sf_column_name = active, remove = FALSE, na.fail = FALSE
       )
       long <- tibble::as_tibble(converted)
     }
   }
-  active <- attr(long, "sf_column", exact = TRUE)
-  if (is.null(active)) active <- attr(spatial, "sf_column", exact = TRUE)
+  if (is.null(active)) active <- attr(long, "sf_column", exact = TRUE)
   if (length(active) == 1L && active %in% names(long) && inherits(long[[active]], "sfc")) {
     attr(long, "sf_column") <- active
   }

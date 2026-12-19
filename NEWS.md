@@ -49,6 +49,9 @@
   `vfold_folds()` also rejects `v = NULL`.
 * Keep cubble source row identifiers aligned when temporal conversion sorts
   observations, so rsample import rejects splits indexed in a different order.
+  Preserve measurements named `geometry`, the original site geometry,
+  matrix columns and the declared coordinate reference system. Report
+  conflicting site and observation values instead of dropping a column.
 * Preserve time of day and fractional seconds under calendar shifts. Use the
   initial span's daylight-saving rules for the first forecast origin. Retain
   partial days when mixing elapsed and calendar spans, keep valid forecasts

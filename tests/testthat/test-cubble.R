@@ -64,6 +64,62 @@ test_that("cubble's original polygons survive nested and temporal forms", {
   expect_equal(index_get(membership, 1), 1:3)
 })
 
+test_that("site polygons and matrix columns survive a measurement named geometry", {
+  skip_if_not_installed("cubble")
+  skip_if_not_installed("sf")
+  rect <- function(x) {
+    sf::st_polygon(list(rbind(
+      c(x, 0), c(x + 10, 0), c(x + 10, 1), c(x, 1), c(x, 0)
+    )))
+  }
+  sites <- sf::st_sf(
+    station = letters[1:3], x = c(5, 16, 50), y = 0.5,
+    geometry = sf::st_sfc(rect(0), rect(11), rect(45), crs = 3857)
+  )
+  rows <- c(1L, 1L, 2L, 3L)
+  records <- tibble::tibble(
+    station = sites$station[rows], time = c(1, 2, 1, 1), geometry = 21:24
+  )
+  cube <- cubble::make_cubble(sites, records, key = station, index = time, coords = c(x, y))
+  cube$features <- matrix(1:6, nrow = 3)
+  for (input in list(cube, cubble::face_temporal(cube))) {
+    folds <- neighbourhoods(input, spatial = spatial_window(units::set_units(1, "m")))
+    canonical <- fold_data(folds, input)
+    expect_identical(canonical$geometry, records$geometry)
+    expect_identical(canonical$features, cube$features[rows, ])
+    expect_equal(canonical[[attr(canonical, "sf_column")]], sites$geometry[rows])
+    expect_equal(omission_indices(folds), list(1:3, 1:3, 1:3, 4L))
+  }
+})
+
+test_that("coordinate-only cubbles retain declared CRS and measurement names", {
+  skip_if_not_installed("cubble")
+  skip_if_not_installed("sf")
+  data <- tibble::tibble(
+    id = rep(letters[1:3], each = 2), date = rep(1:2, 3),
+    x = rep(c(0, 1, 10), each = 2), y = 0, geometry = 11:16
+  )
+  cube <- cubble::as_cubble(data, key = id, index = date, coords = c(x, y), crs = 3857)
+  w <- spatial_window(units::set_units(1, "m"))
+  for (input in list(cube, cubble::face_temporal(cube))) {
+    canonical <- cubble_data(input)$data
+    expect_identical(canonical$geometry, data$geometry)
+    expect_equal(sf::st_crs(canonical[[attr(canonical, "sf_column")]]), sf::st_crs(3857))
+    expect_equal(omission_indices(neighbourhoods(input, spatial = w), 1), list(1:4))
+  }
+  unknown <- cubble::as_cubble(data, key = id, index = date, coords = c(x, y))
+  expect_error(neighbourhoods(unknown, spatial = w), "declared CRS")
+})
+
+test_that("unfolded site fields must agree with their spatial values", {
+  skip_if_not_installed("cubble")
+  skip_if_not_installed("sf")
+  long <- cubble::unfold(cubble::face_temporal(cubble::climate_mel), elev)
+  expect_identical(cubble_data(long)$data$elev, long$elev)
+  long$elev[1] <- -100
+  expect_error(cubble_data(long), "elev.*Rename", class = "naboer_error_alignment")
+})
+
 test_that("one-station nested cubbles are valid multiple-observation data", {
   skip_if_not_installed("cubble")
   skip_if_not_installed("sf")

@@ -22,5 +22,9 @@ Prepare observations in the order used by a fold object
 \details{
 Supply the original data. The observation count is checked after
 preparation, and the row order is assumed. For cubbles, preparation unfolds
-the observations and attaches their spatial data.
+the observations and attaches their spatial data. If a measurement
+has the same name as the site geometry, the measurement keeps its name
+and the geometry gets a unique name. Use \code{attr(result, "sf_column")} to
+find the active geometry column. If other columns share a name but have
+different values, rename one of them before constructing folds.
 }
