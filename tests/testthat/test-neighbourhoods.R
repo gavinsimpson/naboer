@@ -208,3 +208,12 @@ test_that("forecast validation keeps compressed future exclusions", {
   testthat::local_mocked_bindings(index_get = function(...) stop("Unexpected expansion"))
   expect_silent(validate_folds(f))
 })
+
+test_that("buffers union overlapping time ranges in the original row order", {
+  x <- data.frame(time = c(1, 4, 3, 2, 5, 6, 9, 10, 11, 12))
+  f <- custom_folds(x, list(c(2L, 3L, 7L)), list(c(2L, 3L, 7L, 10L)))
+  b <- buffer_folds(f, x, temporal = temporal_window(time_span(1)), index = time)
+  expect_equal(omission_indices(b), list(c(2:5, 7:8, 10L)))
+  shared <- shared_index(list(1:3, 4:6), rep(1:2, each = 3))
+  expect_identical(buffer_members(shared, 1:3), 1:3)
+})

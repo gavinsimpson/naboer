@@ -95,7 +95,7 @@ buffer_folds <- function(x, data, spatial = NULL, temporal = NULL, phylogenetic 
   neighbourhood <- if (length(parts) == 1L) parts[[1L]] else combined_index(parts, combine)
   sets <- lapply(seq_len(index_nfold(x$assessment)), function(i) {
     centres <- index_get(x$assessment, i)
-    additions <- unlist(lapply(centres, function(j) index_get(neighbourhood, j)), use.names = FALSE)
+    additions <- buffer_members(neighbourhood, centres)
     sort(unique(c(index_get(x$omission, i), additions)))
   })
   spec <- x$spec
@@ -112,4 +112,26 @@ buffer_folds <- function(x, data, spatial = NULL, temporal = NULL, phylogenetic 
   out <- new_folds(ctx, x$assessment, sets, spec)
   out$labels <- x$labels
   out
+}
+
+buffer_members <- function(index, centres) {
+  if (inherits(index, "naboer_shared")) {
+    centres <- unique(index$lookup[centres])
+    index <- index$members
+  }
+  if (length(centres) == 1L) return(index_get(index, centres[[1L]]))
+  if (inherits(index, "naboer_ranges")) {
+    # Merge intervals in time order before expanding back to observation rows.
+    start <- index$start[centres]
+    end <- index$end[centres]
+    sorted <- order(start)
+    start <- start[sorted]
+    end <- cummax(end[sorted])
+    separate <- start[-1L] > head(end, -1L)
+    positions <- unlist(Map(seq.int, start[c(TRUE, separate)], end[c(separate, TRUE)]),
+      use.names = FALSE)
+    if (!is.null(index$order)) positions <- index$order[positions]
+    return(positions)
+  }
+  unlist(lapply(centres, function(i) index_get(index, i)), use.names = FALSE)
 }
