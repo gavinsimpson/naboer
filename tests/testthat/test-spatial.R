@@ -389,6 +389,32 @@ test_that("grid-edge observations keep their cell after subsetting", {
   }
 })
 
+test_that("decimal square edges stay anchored when the extent changes", {
+  skip_if_not_installed("sf")
+  skip_if_not_installed("units")
+  blocks <- function(data) {
+    spatial_folds(data, units::set_units(0.3, "m"), origin = c(0, 0))$spec$blocks
+  }
+  x <- c(0.15, 0.45, 0.60, 0.75, 1.05)
+  for (sign in c(1, -1)) {
+    sites <- spatial_points(sign * x, sign * x)
+    lines <- sf::st_sf(geometry = sf::st_sfc(lapply(sign * x, function(i) {
+      sf::st_linestring(rbind(c(i, 0.1), c(i, 0.2)))
+    }), crs = 3857))
+    for (data in list(sites, lines)) {
+      full <- blocks(data)
+      # On an edge the first intersecting cell is to the south or west.
+      expect_equal(full[3], full[if (sign > 0) 2 else 4])
+      reduced <- blocks(data[-1, ])
+      expect_equal(outer(reduced, reduced, "=="), outer(full[-1], full[-1], "=="))
+    }
+  }
+  # A point just to the east of the edge belongs in the next cell.
+  expect_equal(blocks(spatial_points(c(0.45, 0.60, 0.60 + .Machine$double.eps, 0.75))),
+    c(1L, 1L, 2L, 2L)
+  )
+})
+
 test_that("hexagonal lattice phase stays fixed across changing extents", {
   skip_if_not_installed("sf")
   skip_if_not_installed("units")

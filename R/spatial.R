@@ -196,6 +196,7 @@ spatial_blocks <- function(ctx, size = NULL, shape = "square", regions = NULL,
                            grid_crs = NULL) {
   geom <- spatial_geometry(ctx)
   assigned <- select_cols(ctx$data, assignment, "assignment")
+  block <- NULL
   if (length(assigned) > 1L) abort_naboer("`assignment` must select one column.")
   if (!is.null(regions)) {
     if (!inherits(regions, c("sf", "sfc"))) {
@@ -260,17 +261,10 @@ spatial_blocks <- function(ctx, size = NULL, shape = "square", regions = NULL,
     if (!is.numeric(origin) || length(origin) != 2L || any(!is.finite(origin))) {
       abort_naboer("`origin` must contain finite x and y grid coordinates.")
     }
-    bb <- sf::st_bbox(geom)
     if (shape == "hexagonal") {
       regions <- spatial_hex_grid(geom, width, origin)
     } else {
-      # Include the lower adjacent cell so boundary assignments do not depend
-      # on which observation happens to define the data extent.
-      offset <- origin + (floor((as.numeric(bb[c(1, 2)]) - origin) / width) - 1) * width
-      bb[c(3, 4)] <- bb[c(3, 4)] + width * 1e-8
-      cells <- prod(ceiling((as.numeric(bb[c(3, 4)]) - offset) / width))
-      spatial_check_grid_size(cells)
-      regions <- sf::st_make_grid(sf::st_as_sfc(bb), cellsize = width, offset = offset)
+      block <- spatial_square_blocks(geom, width, origin)
     }
   }
   if (length(assigned)) {
@@ -284,12 +278,8 @@ spatial_blocks <- function(ctx, size = NULL, shape = "square", regions = NULL,
     if (any(!vapply(seq_along(block), function(i) block[[i]] %in% matched[[i]], logical(1)))) {
       abort_naboer("Each assigned region must intersect its observation geometry.")
     }
-  } else {
-    args <- list(geom, regions, sparse = TRUE)
-    if (sf::st_is_longlat(geom) && sf::sf_use_s2()) args$model <- "closed"
-    matched <- do.call(sf::st_intersects, args)
-    if (any(lengths(matched) == 0L)) abort_naboer("Some observations do not intersect any spatial region.")
-    block <- vapply(matched, min, integer(1))
+  } else if (is.null(block)) {
+    block <- spatial_first_region(geom, regions)
   }
   block <- group_ids(tibble::tibble(domain = ctx$domains, block = block), c("domain", "block"))
   attr(block, "origin") <- origin
@@ -297,6 +287,46 @@ spatial_blocks <- function(ctx, size = NULL, shape = "square", regions = NULL,
   attr(block, "assignment") <- assigned
   attr(block, "spatial_engine") <- if (sf::st_is_longlat(geom) && sf::sf_use_s2()) "s2" else "GEOS"
   block
+}
+
+spatial_first_region <- function(geom, regions) {
+  args <- list(geom, regions, sparse = TRUE)
+  if (sf::st_is_longlat(geom) && sf::sf_use_s2()) args$model <- "closed"
+  matched <- do.call(sf::st_intersects, args)
+  if (any(lengths(matched) == 0L)) abort_naboer("Some observations do not intersect any spatial region.")
+  vapply(matched, min, integer(1))
+}
+
+spatial_square_blocks <- function(geom, width, origin) {
+  # Compute every edge from the anchor. Adding widths to an extent-dependent
+  # offset can move a shared edge by a rounding error after subsetting.
+  bb <- as.numeric(sf::st_bbox(geom))
+  first <- floor((bb[1:2] - origin) / width) - 1
+  last <- floor((bb[3:4] - origin) / width) + 1
+  n <- last - first
+  spatial_check_grid_size(prod(n))
+  x <- origin[[1]] + seq.int(first[[1]], last[[1]]) * width
+  y <- origin[[2]] + seq.int(first[[2]], last[[2]]) * width
+  if (any(diff(x) <= 0) || any(diff(y) <= 0) ||
+      x[1] >= bb[1] || y[1] >= bb[2] || max(x) < bb[3] || max(y) < bb[4]) {
+    abort_naboer("Grid edges cannot be distinguished at this precision. Increase `size` or move `origin` closer to the data.", "geometry")
+  }
+  # Order cells from south to north and west to east. An open lower
+  # endpoint assigns an edge point to the first intersected cell.
+  if (inherits(geom, "sfc_POINT")) {
+    xy <- sf::st_coordinates(geom)
+    col <- findInterval(xy[, 1], x, left.open = TRUE)
+    row <- findInterval(xy[, 2], y, left.open = TRUE)
+    return(col + (row - 1) * n[[1]])
+  }
+  cells <- lapply(seq_len(prod(n)) - 1, function(i) {
+    col <- i %% n[[1]] + 1
+    row <- i %/% n[[1]] + 1
+    sf::st_polygon(list(cbind(
+      x[col + c(0, 1, 1, 0, 0)], y[row + c(0, 0, 1, 1, 0)]
+    )))
+  })
+  spatial_first_region(geom, sf::st_sfc(cells, crs = sf::st_crs(geom)))
 }
 
 #' Construct spatiotemporal block folds

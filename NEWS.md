@@ -42,6 +42,8 @@
   neighbourhoods. Include neighbours exactly at the spatial radius in both
   directions, using the distance reported by sf. Fold plots use the active
   geometry column.
+* Keep square grid edges fixed when sites are removed, including when the
+  cell width is a fraction of a unit.
 * Keep cubble source row identifiers aligned when temporal conversion sorts
   observations, so rsample import rejects splits indexed in a different order.
 * Preserve time of day and fractional seconds under calendar shifts. Use the
