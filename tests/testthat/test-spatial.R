@@ -440,6 +440,19 @@ test_that("hexagonal lattice phase stays fixed across changing extents", {
   expect_equal(as.numeric(sf::st_area(cells)), rep(expected_area, length(cells)), tolerance = 1e-12)
 })
 
+test_that("square grids for points budget for edges even when most cells are empty", {
+  skip_if_not_installed("sf")
+  skip_if_not_installed("units")
+  old <- options(naboer.max_bytes = 1024^2)
+  on.exit(options(old))
+  points <- spatial_points(c(0, 0.1, 1, 2000), c(0, 0.1, 1, 2000))
+  width <- units::set_units(1, "m")
+  folds <- spatial_folds(points, width, origin = c(0, 0))
+  expect_identical(assessment_indices(folds), list(1L, 2:3, 4L))
+  lines <- sf::st_cast(sf::st_union(points), "LINESTRING")
+  expect_error(spatial_square_blocks(lines, 1, c(0, 0)), class = "naboer_error_memory")
+})
+
 test_that("grid allocations are checked before generating excessive cell counts", {
   skip_if_not_installed("sf")
   skip_if_not_installed("units")

@@ -372,7 +372,16 @@ spatial_square_blocks <- function(geom, width, origin) {
   first <- floor((bb[1:2] - origin) / width) - 1
   last <- floor((bb[3:4] - origin) / width) + 1
   n <- last - first
-  spatial_check_grid_size(prod(n))
+  points <- inherits(geom, "sfc_POINT")
+  if (points) {
+    # Only the two edge vectors and their temporary work arrays are built.
+    spatial_check_grid_size(sum(n + 1), bytes = 64)
+    if (prod(n) > 2^53) {
+      abort_naboer("Square cell numbers exceed the exact integer range. Increase `size`.", "overflow")
+    }
+  } else {
+    spatial_check_grid_size(prod(n))
+  }
   x <- origin[[1]] + seq.int(first[[1]], last[[1]]) * width
   y <- origin[[2]] + seq.int(first[[2]], last[[2]]) * width
   if (any(diff(x) <= 0) || any(diff(y) <= 0) ||
@@ -381,7 +390,7 @@ spatial_square_blocks <- function(geom, width, origin) {
   }
   # Order cells from south to north and west to east. An open lower
   # endpoint assigns an edge point to the first intersected cell.
-  if (inherits(geom, "sfc_POINT")) {
+  if (points) {
     xy <- sf::st_coordinates(geom)
     col <- findInterval(xy[, 1], x, left.open = TRUE)
     row <- findInterval(xy[, 2], y, left.open = TRUE)
@@ -638,7 +647,8 @@ spatial_hex_grid <- function(geometry, width, origin) {
   sf::st_sfc(cells, crs = sf::st_crs(geometry))
 }
 
-spatial_check_grid_size <- function(n) {
+# By default allow for each polygon, its coordinates and work arrays.
+spatial_check_grid_size <- function(n, bytes = 1024) {
   limit <- getOption("naboer.max_bytes", 1024^3)
   if (!is.numeric(limit) || length(limit) != 1L || is.na(limit) || limit < 0) {
     abort_naboer("`naboer.max_bytes` must be nonnegative or Inf.")
@@ -646,8 +656,7 @@ spatial_check_grid_size <- function(n) {
   if (!is.finite(n) || n > .Machine$integer.max) {
     abort_naboer("The spatial grid exceeds R's index range; increase `size` or reduce the extent.", "overflow")
   }
-  # Conservative allowance for each polygon, its coordinates, and work arrays.
-  if (n * 1024 > limit) {
+  if (n * bytes > limit) {
     abort_naboer("The spatial grid exceeds `naboer.max_bytes`; increase `size`, reduce the extent, or explicitly raise the limit.", "memory")
   }
   invisible(n)

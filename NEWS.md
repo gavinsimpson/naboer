@@ -80,7 +80,8 @@
   directions, using the distance reported by sf. Fold plots use the active
   geometry column.
 * Keep square grid edges fixed when sites are removed, including when the
-  cell width is a fraction of a unit.
+  cell width is a fraction of a unit. For points, estimate the memory
+  needed for square grid edges without counting unused polygons.
 * Report an error when a column selection matches nothing. This prevents
   accidental splits within groups or pooling across series and domains.
   `vfold_folds()` also rejects `v = NULL`.
