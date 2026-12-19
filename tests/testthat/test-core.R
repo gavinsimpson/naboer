@@ -78,9 +78,6 @@ test_that("construction and selection reject invalid memberships", {
 test_that("data domains, identifiers and grouped input are explicit", {
   x <- tibble::tibble(id = letters[1:5], domain = c(1L, 1L, 2L, 2L, 2L), y = 1:5)
   expect_error(loo_folds(x[1, , drop = FALSE]), "two observations")
-  grouped <- dplyr::group_by(x, domain)
-  expect_error(loo_folds(grouped), "ungroup")
-  expect_s3_class(loo_folds(grouped, .by = domain), "naboer_folds")
   bad <- x
   bad$id[[2]] <- bad$id[[1]]
   expect_error(loo_folds(bad, id = id), "uniquely", class = "naboer_error_alignment")
@@ -99,9 +96,7 @@ test_that("a supplied selector must match at least one column", {
     "group.*no columns"
   )
   expect_error(vfold_folds(x, v = NULL), "v.*2")
-  expect_error(loo_folds(dplyr::group_by(x, site), .by = tidyselect::any_of("missing")),
-    "[.]by.*no columns"
-  )
+  expect_error(loo_folds(x, .by = tidyselect::any_of("missing")), "[.]by.*no columns")
   expect_error(loo_folds(x, id = tidyselect::any_of("missing")), "id.*no columns")
   expect_error(temporal_folds(x, time_span(2), index = time, key = tidyselect::any_of("missing")),
     "key.*no columns"
@@ -113,7 +108,6 @@ test_that("a supplied selector must match at least one column", {
   explicit <- vfold_folds(x, v = 2, group = NULL, .by = NULL, id = NULL, seed = 42)
   expect_identical(default, explicit)
   expect_identical(fold_data(default, x), x)
-  expect_error(fold_data(default, dplyr::group_by(x, site)), "ungroup")
   expect_error(fold_data(loo_folds(x, .by = site), x["time"]), "Missing columns.*site")
   expect_length(assessment_indices(group_folds(x, site, v = NULL)), 3L)
 })
@@ -317,4 +311,14 @@ test_that("equal groups and ungrouped rows follow the seeded cyclic allocation",
       expect_identical(.Random.seed, saved)
     }
   }
+})
+
+test_that("grouped data require a nonempty domain selection", {
+  skip_if_not_installed("dplyr")
+  x <- tibble::tibble(site = rep(1:2, each = 3))
+  grouped <- dplyr::group_by(x, site)
+  expect_error(loo_folds(grouped), "ungroup")
+  expect_s3_class(loo_folds(grouped, .by = site), "naboer_folds")
+  expect_error(loo_folds(grouped, .by = tidyselect::any_of("missing")), "[.]by.*no columns")
+  expect_error(fold_data(loo_folds(x), grouped), "ungroup")
 })

@@ -36,6 +36,8 @@
 
 ## User visible changes
 
+* A standard installation no longer requires dplyr. Some examples and
+  tests use it when installed.
 * Phylogenetic memory checks include internal nodes and temporary tip
   matrices. Radius searches use only taxa observed in each domain.
 * Exporting large designs to mgcv now reuses packed row numbers and

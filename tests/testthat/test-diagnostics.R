@@ -142,3 +142,15 @@ test_that("forecast labels follow actual cut-offs in each domain", {
   expect_equal(labels$domain, c(2, 1, 2))
   expect_false("origin" %in% names(tibble::as_tibble(loo_folds(x))))
 })
+
+test_that("combining panels preserves time classes and active spatial metadata", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("sf")
+  d <- data.frame(day = as.Date("2024-01-01") + 0:4, x = 1:5, y = 0)
+  d <- sf::st_as_sf(d, coords = c("x", "y"), crs = 3857, sf_column_name = "station")
+  f <- temporal_folds(d, time_span(1, "days"), index = day)
+  p <- ggplot2::autoplot(f, folds = c(2, 1), data = d)
+  expect_identical(attr(p$data, "sf_column"), "station")
+  expect_identical(p$data$.naboer_time, rep(d$day, 2))
+  expect_equal(sf::st_crs(p$data), sf::st_crs(d))
+})

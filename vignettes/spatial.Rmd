@@ -13,7 +13,6 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 ```{r packages, message=FALSE}
 library("naboer")
-library("dplyr")
 library("tibble")
 library("mgcv")
 library("units")
@@ -26,6 +25,7 @@ if (have_spatial) {
   library("sf")
 }
 if (have_cubble) {
+  library("dplyr")
   library("cubble")
 }
 if (have_gratia) {

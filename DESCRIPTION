@@ -10,7 +10,6 @@ Depends:
     R (>= 4.4.0)
 Imports:
     clock,
-    dplyr (>= 1.2.0),
     mgcv (>= 1.9-4),
     rlang (>= 1.1.0),
     tibble,
@@ -22,6 +21,7 @@ Suggests:
     bench,
     covr,
     cubble,
+    dplyr,
     ggplot2,
     gratia,
     knitr,

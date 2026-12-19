@@ -17,7 +17,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
 library("naboer")
 library("tibble")
 
-have_ggplot <- requireNamespace("ggplot2", quietly = TRUE)
+have_ggplot <- requireNamespace("ggplot2", quietly = TRUE) &&
+  requireNamespace("dplyr", quietly = TRUE)
 have_sf <- have_ggplot && requireNamespace("sf", quietly = TRUE)
 have_ape <- have_ggplot && requireNamespace("ape", quietly = TRUE)
 if (have_ggplot) library("ggplot2")

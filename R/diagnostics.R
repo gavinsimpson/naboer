@@ -139,7 +139,7 @@ autoplot.naboer_folds <- function(object, folds = 1L, ..., data = NULL, view = c
     if (length(index)) data$.naboer_time <- data[[index]]
     data
   })
-  data <- dplyr::bind_rows(pieces)
+  data <- vctrs::vec_rbind(!!!pieces)
   xlab <- if (length(index)) index else "Observation"
   ylab <- NULL
   if (length(geom) && view == "auto") {
