@@ -14,7 +14,7 @@ A data frame with 365 rows and two columns:
 \source{
 Stanley et al. (2026), Daily and sub-daily hydrometeorological and
 soil moisture data (2013–2025) (COSMOS-UK), NERC EDS Environmental
-Information Data Centre. \href{https://doi.org/10.5285/dde10e2b-ee1a-4b2b-a247-176db2f7bb31}{Data catalogue}.
+Information Data Centre. \doi{10.5285/dde10e2b-ee1a-4b2b-a247-176db2f7bb31}.
 \href{https://eidc.ac.uk/licences/ogl/plain}{Open Government Licence v3}.
 }
 \usage{
