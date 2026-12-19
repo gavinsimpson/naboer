@@ -26,7 +26,9 @@ per observation.}
 \item{max_bytes}{Maximum estimated packed output size in bytes; defaults to
 option \code{naboer.max_bytes}, or 1 GiB. Use \code{Inf} to disable the memory guard.}
 
-\item{data}{Optional modelling data for a row-count check. Supply the data
+\item{data}{Optional modelling data. If the folds specify \code{id} and that
+column is present, check the ordered IDs. Otherwise check only the
+number of rows. Supply the data
 in the observation order used to build the folds. For cubbles, use the
 unfolded observations returned by \code{\link[=fold_data]{fold_data()}}.}
 }

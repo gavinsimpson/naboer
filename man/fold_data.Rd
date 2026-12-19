@@ -21,7 +21,10 @@ Prepare observations in the order used by a fold object
 }
 \details{
 Supply the original data. The observation count is checked after
-preparation, and the row order is assumed. For cubbles, preparation unfolds
+preparation. If you specified \code{id}, the folds store a fingerprint of the
+ordered IDs. Their values, type and order must match when you reuse
+the data. Other columns are not compared. Without \code{id}, check the order
+yourself. For cubbles, preparation unfolds
 the observations and attaches their spatial data. If a measurement
 has the same name as the site geometry, the measurement keeps its name
 and the geometry gets a unique name. Use \code{attr(result, "sf_column")} to

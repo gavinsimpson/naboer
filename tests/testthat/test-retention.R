@@ -65,3 +65,22 @@ test_that("designs record the resolved taxon, cluster count and each buffer", {
   expect_identical(h$spec$buffers[[1]]$index, "time")
   expect_identical(h$spec$buffers[[2]]$phylogenetic, record)
 })
+
+test_that("ordered ID fingerprints detect changed data without storing IDs", {
+  x <- data.frame(id = 11:15, time = 1:5)
+  f <- loo_folds(x, id = id)
+  swapped <- x[c(1, 3, 2, 4, 5), ]
+  expect_error(fold_data(f, swapped), "IDs.*order", class = "naboer_error_alignment")
+  expect_error(as_nei(f, data = swapped), "IDs.*order")
+  expect_error(buffer_folds(f, swapped, temporal = temporal_window(time_span(1)), index = time),
+    "IDs.*order")
+  expect_identical(as_nei(f, data = swapped["time"]), as_nei(f))
+  expect_identical(as_nei(f, data = transform(x, time = rev(time))), as_nei(f))
+  expect_null(loo_folds(x)$id_hash)
+  skip_if_not_installed("rsample")
+  expect_error(as_rset(f, swapped), "IDs.*order")
+  r <- as_rset(f, x)
+  expect_identical(from_rset(r)$id_hash, f$id_hash)
+  for (i in seq_along(r$splits)) r$splits[[i]]$data <- swapped
+  expect_error(from_rset(r), "IDs.*order")
+})

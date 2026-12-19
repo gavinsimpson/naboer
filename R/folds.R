@@ -10,8 +10,8 @@
 #'   generated dependence queries and qualify group/block identities. Custom
 #'   indices and existing omissions are retained as supplied; V-fold allocation
 #'   can combine whole blocks from several domains in one fold.
-#' @param id Optional tidy selection of a unique observation identifier to
-#'   record as column metadata.
+#' @param id Select a unique identifier to check the order of observations
+#'   when you reuse the folds. See [fold_data()].
 #' @return A compact `naboer_folds` object.
 #' @export
 #' @examples
@@ -38,6 +38,7 @@ new_folds <- function(ctx, assessment, omission, spec = list()) {
   x <- structure(
     list(
       ctx = ctx[c("n", "key", "index", "by", "id")], assessment = assessment,
+      id_hash = if (length(ctx$id)) ordered_id_hash(ctx$data[[ctx$id]]),
       omission = list_index(omission), spec = spec,
       labels = as.character(seq_len(index_nfold(assessment)))
     ),
@@ -164,7 +165,10 @@ group_folds_from_blocks <- function(ctx, block, v = NULL, balance = TRUE, seed =
 #' @param data The observation data used to construct the folds, in their
 #'   original row order.
 #' @details Supply the original data. The observation count is checked after
-#'   preparation, and the row order is assumed. For cubbles, preparation unfolds
+#'   preparation. If you specified `id`, the folds store a fingerprint of the
+#'   ordered IDs. Their values, type and order must match when you reuse
+#'   the data. Other columns are not compared. Without `id`, check the order
+#'   yourself. For cubbles, preparation unfolds
 #'   the observations and attaches their spatial data. If a measurement
 #'   has the same name as the site geometry, the measurement keeps its name
 #'   and the geometry gets a unique name. Use `attr(result, "sf_column")` to
@@ -190,9 +194,16 @@ prepare_fold_context <- function(x, data, key = rlang::quo(NULL), index = rlang:
   ctx
 }
 
+ordered_id_hash <- function(ids) rlang::hash(unname(ids))
+
 check_fold_row_count <- function(x, data) {
   if (!is.data.frame(data) || nrow(data) != x$ctx$n) {
     abort_naboer("Data rows do not match fold observations.", "alignment")
+  }
+  id <- x$ctx$id
+  if (!is.null(x$id_hash) && length(id) && id %in% names(data) &&
+      !identical(x$id_hash, ordered_id_hash(data[[id]]))) {
+    abort_naboer("Observation IDs or their order differ from the original folds.", "alignment")
   }
 }
 

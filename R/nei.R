@@ -35,7 +35,9 @@
 #'   per observation.
 #' @param max_bytes Maximum estimated packed output size in bytes; defaults to
 #'   option `naboer.max_bytes`, or 1 GiB. Use `Inf` to disable the memory guard.
-#' @param data Optional modelling data for a row-count check. Supply the data
+#' @param data Optional modelling data. If the folds specify `id` and that
+#'   column is present, check the ordered IDs. Otherwise check only the
+#'   number of rows. Supply the data
 #'   in the observation order used to build the folds. For cubbles, use the
 #'   unfolded observations returned by [fold_data()].
 #' @return A plain list with `a`, `ma`, `d`, `md`, and optional settings.

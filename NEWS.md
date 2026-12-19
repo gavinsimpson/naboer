@@ -2,6 +2,8 @@
 
 ## New features
 
+* Supply `id` to check the order of observations when reusing folds.
+  `as_nei()` checks only the row count if the model data omit the ID column.
 * Use `check_reciprocity()` to count one-way neighbourhood pairs and see
   examples before interpreting standard errors.
 * Use `view = "time"` in fold plots to see visits to the same location

@@ -59,6 +59,7 @@ as_rset <- function(x, data, max_bytes = getOption("naboer.max_bytes", 1024^3)) 
   })
   out <- rsample::manual_rset(splits, x$labels)
   attr(out, "naboer_columns") <- x$ctx[c("key", "index", "by", "id")]
+  attr(out, "naboer_id_hash") <- x$id_hash
   out
 }
 
@@ -97,6 +98,11 @@ from_rset <- function(x, id = NULL, key = NULL, index = NULL, .by = NULL) {
       "changes its rows. Use `cubble::face_temporal()` or `fold_data()` before ",
       "creating rsample splits."
     ), "alignment")
+  }
+  hash <- attr(x, "naboer_id_hash", exact = TRUE)
+  if (!is.null(hash) && length(columns$id) &&
+      !identical(hash, ordered_id_hash(ctx$data[[columns$id]]))) {
+    abort_naboer("Observation IDs or their order differ from the exported splits.", "alignment")
   }
   assessment <- omission <- vector("list", nrow(x))
   all_rows <- seq_len(ctx$n)
