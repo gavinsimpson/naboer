@@ -137,13 +137,13 @@ temporal_numeric <- function(x) {
   if (inherits(x, "Date")) as.numeric(x) * 86400 else as.numeric(x)
 }
 
+temporal_add_seconds <- function(x, seconds) {
+  if (inherits(x, "Date")) x + seconds / 86400 else x + seconds
+}
+
 temporal_shift <- function(x, span, multiplier = 1) {
   if (span$type == "elapsed") {
-    seconds <- temporal_seconds(span) * multiplier
-    if (inherits(x, "Date")) {
-      return(x + seconds / 86400)
-    }
-    return(x + seconds)
+    return(temporal_add_seconds(x, temporal_seconds(span) * multiplier))
   }
   if (span$type == "count") abort_naboer("Count spans require an ordered observation index.")
   if (!inherits(x, c("Date", "POSIXt"))) {
@@ -215,23 +215,30 @@ temporal_window_bounds <- function(x, window) {
   list(time = time, lower = lower, upper = upper, before = before, after = after)
 }
 
-temporal_window_positions <- function(bounds, rows, values) {
+temporal_window_positions <- function(bounds, rows, values, anchor = values[1L]) {
   time <- bounds$time[rows]
-  start <- temporal_find_interval(bounds$lower[rows], values, time, bounds$before, left_open = TRUE) + 1L
-  end <- temporal_find_interval(bounds$upper[rows], values, time, bounds$after, left_open = FALSE)
+  start <- temporal_find_interval(bounds$lower[rows], values, time, bounds$before, anchor, left_open = TRUE) + 1L
+  end <- temporal_find_interval(bounds$upper[rows], values, time, bounds$after, anchor, left_open = FALSE)
   list(start = start, end = end)
 }
 
-temporal_find_interval <- function(bound, values, time, radius, left_open) {
+# Allow a few rounding errors in the operands, capped relative to the span.
+# A sequence starting below zero can lose precision as it approaches zero.
+# A large time origin alone must never make distinct ticks interchangeable.
+elapsed_tolerance <- function(x, y, width, anchor) {
+  pmin(4 * .Machine$double.eps * pmax(abs(x), abs(y), width, abs(anchor)),
+    sqrt(.Machine$double.eps) * width
+  )
+}
+
+temporal_find_interval <- function(bound, values, time, radius, anchor, left_open) {
   position <- findInterval(bound, values, left.open = left_open)
   if (is.null(radius) || radius == 0 || !length(values)) {
     return(position)
   }
-  # Compare the difference in both directions using the same threshold.
-  # Scaling the allowance by the span avoids dependence on the time origin.
-  radius <- min(radius + radius * .Machine$double.eps, .Machine$double.xmax)
   precedes_bound <- function(value, at) {
-    if (left_open) at - value > radius else value - at <= radius
+    limit <- pmin(radius + elapsed_tolerance(value, at, radius, anchor), .Machine$double.xmax)
+    if (left_open) at - value > limit else value - at <= limit
   }
   n <- length(values)
   too_many <- position > 0L & !precedes_bound(values[pmax(position, 1L)], time)
@@ -360,8 +367,13 @@ temporal_blocks <- function(ctx, size, origin = NULL, within = NULL) {
     }
     anchor <- if (is.null(origin)) min(x[rows]) else origin
     if (size$type == "elapsed") {
-      block[rows] <- floor((temporal_numeric(x[rows]) - temporal_numeric(anchor)) /
-        temporal_seconds(size))
+      width <- temporal_seconds(size)
+      times <- temporal_numeric(x[rows])
+      base <- temporal_numeric(anchor)
+      position <- (times - base) / width
+      nearest <- round(position)
+      on_edge <- abs(position - nearest) <= elapsed_tolerance(times, base, width, min(times)) / width
+      block[rows] <- ifelse(on_edge, nearest, floor(position))
     } else {
       if (!inherits(anchor, class(x)[1L])) {
         abort_naboer("Calendar `origin` must have the same index class as the data.")
@@ -403,6 +415,20 @@ temporal_blocks <- function(ctx, size, origin = NULL, within = NULL) {
     }
   }
   group_ids(data.frame(domain = domains, block = block), c("domain", "block"))
+}
+
+# Match a calculated boundary to a nearby observation only within roundoff.
+# Explicit origins and zero-width gaps must keep their exact cutoffs.
+forecast_boundary <- function(bound, values, span) {
+  if (span$type != "elapsed" || span$n == 0 || !length(bound)) return(bound)
+  width <- temporal_seconds(span)
+  position <- findInterval(bound, values)
+  left <- values[pmax(position, 1L)]
+  right <- values[pmin(position + 1L, length(values))]
+  nearest <- ifelse(bound - left <= right - bound, left, right)
+  close <- abs(bound - nearest) <= elapsed_tolerance(bound, nearest, width, values[1L])
+  bound[close] <- nearest[close]
+  bound
 }
 
 #' Construct rolling-origin forecasting folds
@@ -524,6 +550,9 @@ forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
           day_units <- c("days", "weeks")
           if (k == 0L) {
             candidate <- first
+          } else if (initial$type == "elapsed" && step$type == "elapsed") {
+            distance <- temporal_seconds(initial) + k * temporal_seconds(step)
+            candidate <- temporal_add_seconds(xx[1L], distance)
           } else if (initial$type == "calendar" && step$type == "calendar" &&
             ((initial$unit %in% month_units && step$unit %in% month_units) ||
               (initial$unit %in% day_units && step$unit %in% day_units))) {
@@ -551,20 +580,31 @@ forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
           }
           previous <- candidate_numeric
           endpoint <- temporal_shift(temporal_shift(candidate, gap), horizon)
-          if (temporal_numeric(endpoint) > values[n]) break
+          end <- temporal_numeric(endpoint)
+          if (end > values[n] && forecast_boundary(end, values, horizon) > values[n]) break
           out[[length(out) + 1L]] <- candidate
           k <- k + 1L
           if (k > .Machine$integer.max - 1L) abort_naboer("Too many forecast origins.")
         }
         origin <- if (length(out)) do.call(c, out) else xx[FALSE]
+        if (step$type == "elapsed" && length(origin)) {
+          adjusted <- forecast_boundary(temporal_numeric(origin), values, step)
+          if (initial$type != "elapsed") adjusted[1L] <- temporal_numeric(first)
+          matched <- match(adjusted, values)
+          hit <- !is.na(matched)
+          origin[hit] <- xx[matched[hit]]
+        }
       }
-      lower <- findInterval(temporal_numeric(temporal_shift(origin, gap)), values)
-      upper <- findInterval(temporal_numeric(temporal_shift(temporal_shift(origin, gap), horizon)), values)
+      gap_end <- temporal_shift(origin, gap)
+      lower <- findInterval(forecast_boundary(temporal_numeric(gap_end), values, gap), values)
+      end <- temporal_numeric(temporal_shift(gap_end, horizon))
+      upper <- findInterval(forecast_boundary(end, values, horizon), values)
       train_hi <- findInterval(temporal_numeric(origin), values)
       train_lo <- if (window == "expanding") {
         rep.int(1, length(origin))
       } else {
-        findInterval(temporal_numeric(temporal_shift(origin, lookback, -1)), values) + 1L
+        start <- temporal_numeric(temporal_shift(origin, lookback, -1))
+        findInterval(forecast_boundary(start, values, lookback), values) + 1L
       }
     }
     valid <- upper > lower & train_hi >= train_lo

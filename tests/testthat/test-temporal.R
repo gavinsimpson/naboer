@@ -45,6 +45,57 @@ test_that("elapsed window boundaries are reciprocal at decimal times", {
   expect_identical(omission_indices(folds), list(1L, 2:3, 2:3, 4L))
 })
 
+test_that("decimal elapsed boundaries agree across windows, blocks and forecasts", {
+  span <- time_span(0.1)
+  for (times in list(seq(0, 1, by = 0.1), (0:10) / 10)) {
+    x <- data.frame(time = times)
+    neighbours <- neighbourhoods(x, index = time, temporal = temporal_window(span))
+    expect_identical(omission_indices(neighbours), lapply(0:10, function(i) {
+      which(abs(0:10 - i) <= 1)
+    }))
+    blocks <- temporal_folds(x, span, index = time, origin = 0.5)
+    expect_identical(assessment_indices(blocks), as.list(1:11))
+    forecast <- forecast_folds(x, initial = span, horizon = span, index = time)
+    expect_identical(assessment_indices(forecast), as.list(3:11))
+    expect_identical(analysis_indices(forecast), lapply(2:10, seq_len))
+    expect_equal(forecast$spec$origins, times[2:10], tolerance = 0)
+    sliding <- forecast_folds(x, initial = span, horizon = span, gap = span,
+      window = "sliding", lookback = span, index = time
+    )
+    expect_identical(assessment_indices(sliding), as.list(4:11))
+    expect_identical(analysis_indices(sliding), as.list(2:9))
+  }
+  short <- data.frame(time = (0:3) / 10)
+  f <- forecast_folds(short, initial = span, horizon = span, index = time)
+  expect_identical(assessment_indices(f), list(3L, 4L))
+})
+
+test_that("decimal sequences keep their original precision across zero", {
+  ticks <- 0:90
+  x <- data.frame(time = -25.5 + ticks * 0.3)
+  span <- time_span(0.3)
+  neighbours <- neighbourhoods(x, index = time, temporal = temporal_window(span))
+  expect_identical(omission_indices(neighbours), lapply(ticks, function(i) {
+    which(abs(ticks - i) <= 1)
+  }))
+  blocks <- temporal_folds(x, span, origin = 0, index = time)
+  expect_identical(assessment_indices(blocks), as.list(seq_along(ticks)))
+  f <- forecast_folds(x, initial = time_span(4 * 0.3), step = time_span(3 * 0.3),
+    gap = span, horizon = span, window = "sliding", lookback = time_span(9 * 0.3),
+    index = time
+  )
+  origins <- seq(4L, 88L, by = 3L)
+  expect_identical(analysis_indices(f), lapply(origins, function(i) which(ticks > i - 9 & ticks <= i)))
+  expect_identical(assessment_indices(f), as.list(origins + 3L))
+})
+
+test_that("a forecast never rounds an explicit origin up to a later record", {
+  x <- data.frame(time = c(0, 0.1 + .Machine$double.eps / 8, 0.2, 0.3))
+  f <- forecast_folds(x, origins = 0.1, horizon = time_span(0.1), index = time)
+  expect_identical(analysis_indices(f), list(1L))
+  expect_identical(assessment_indices(f), list(2:3))
+})
+
 test_that("joint space-time windows use the same elapsed boundaries", {
   skip_if_not_installed("sf")
   skip_if_not_installed("units")
@@ -55,6 +106,18 @@ test_that("joint space-time windows use the same elapsed boundaries", {
   folds <- neighbourhoods(
     x, spatial = spatial_window(units::set_units(1, "m")),
     temporal = temporal_window(time_span(0.3)), combine = "intersection", index = time
+  )
+  expect_identical(omission_indices(folds), list(1:3, 1:3, 1:3, 4L))
+  x$time <- -25.5 + c(0, 83, 84, 89) * 0.3
+  folds <- neighbourhoods(x,
+    spatial = spatial_window(units::set_units(1, "m")),
+    temporal = temporal_window(time_span(0.3)), combine = "intersection", index = time
+  )
+  expect_identical(omission_indices(folds), list(1L, 2:3, 2:3, 4L))
+  x$time <- c(0.7, 0.8, 0.8, 1)
+  folds <- neighbourhoods(x,
+    spatial = spatial_window(units::set_units(1, "m")),
+    temporal = temporal_window(time_span(0.1)), combine = "intersection", index = time
   )
   expect_identical(omission_indices(folds), list(1:3, 1:3, 1:3, 4L))
 })

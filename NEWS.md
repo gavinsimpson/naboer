@@ -43,5 +43,6 @@
 * Keep cubble source row identifiers aligned when temporal conversion sorts
   observations, so rsample import rejects splits indexed in a different order.
 * Preserve time of day and fractional seconds under calendar shifts. Use the
-  initial span's daylight-saving rules for the first forecast origin and
-  include elapsed-window boundaries consistently in both directions.
+  initial span's daylight-saving rules for the first forecast origin. Account
+  for rounding at elapsed window, block and forecast boundaries, while keeping
+  explicit forecast cut-offs exact.

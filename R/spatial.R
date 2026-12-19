@@ -440,17 +440,20 @@ spatiotemporal_membership <- function(ctx, spatial, window, within = "domain") {
   # Link geometry neighbours to temporal groups within the same domain/key.
   domain_groups <- split(seq_along(first), first_domain)
   bounds <- temporal_window_bounds(x, window)
+  # Use the same time scale at every site in a temporal domain.
+  anchors <- tapply(bounds$time, domains, min)
   starts <- stops <- focal <- list()
   edge <- 0L
   for (group in seq_along(positions)) {
     focal_rows <- order[positions[[group]]]
+    anchor <- anchors[[first_domain[[group]]]]
     neighbours <- index_get(spatial$group_members, first_geometry[[group]])
     candidates <- domain_groups[[as.character(first_domain[[group]])]]
     target_groups <- candidates[first_geometry[candidates] %in% neighbours]
     for (target in target_groups) {
       target_positions <- positions[[target]]
       target_values <- bounds$time[order[target_positions]]
-      interval <- temporal_window_positions(bounds, focal_rows, target_values)
+      interval <- temporal_window_positions(bounds, focal_rows, target_values, anchor)
       lo <- interval$start
       hi <- interval$end
       keep <- hi >= lo
