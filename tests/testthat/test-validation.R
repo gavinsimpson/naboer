@@ -201,3 +201,20 @@ test_that("packing preserves order, empty offsets and segment boundaries", {
   expect_identical(pack_index(x, 4:1)$values, c(1L, 2L, 1L, 3L, 4L))
   expect_identical(pack_index(list_index(list(c(3L, 1L), 2L)))$values, c(1L, 3L, 2L))
 })
+
+test_that("selected sizes and exports check combined memberships", {
+  ctx <- prepare_data(data.frame(i = 1:6))
+  x <- combined_index(list(point_index(6), range_index(1:6, c(2:6, 6L))), "union")
+  expect_equal(index_sizes(x, c(6, 2)), c(1, 2))
+  f <- new_folds(ctx, point_index(6), x)
+  expect_equal(tibble::as_tibble(f, folds = c(6, 2))$n_omission, c(1, 2))
+  expect_invisible(validate_nei(as_nei(f), 6))
+  stale <- f
+  stale$omission$sizes[1] <- 1
+  expect_error(validate_folds(stale), "sizes")
+  expect_error(as_nei(stale), "size")
+  f$omission$indices[[1]] <- range_index(c(2L, 2:6), c(2L, 2:6))
+  f$omission$indices[[2]]$start[1] <- 2L
+  f$omission$indices[[2]]$end[1] <- 3L
+  expect_error(as_nei(f), "included")
+})

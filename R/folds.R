@@ -44,7 +44,8 @@ new_folds <- function(ctx, assessment, omission, spec = list()) {
     ),
     class = "naboer_folds"
   )
-  validate_folds(x)
+  sizes <- checked_fold_sizes(x)
+  if (inherits(x$omission, "naboer_combined")) x$omission$sizes <- sizes$omission
   x
 }
 
@@ -53,6 +54,11 @@ new_folds <- function(ctx, assessment, omission, spec = list()) {
 #' @return `x`, invisibly, or a structured error.
 #' @export
 validate_folds <- function(x) {
+  checked_fold_sizes(x)
+  invisible(x)
+}
+
+checked_fold_sizes <- function(x, packing = FALSE) {
   if (!inherits(x, "naboer_folds") || !is.list(x$ctx) ||
     !inherits(x$assessment, "naboer_index") || !inherits(x$omission, "naboer_index")) {
     abort_naboer("Expected a `naboer_folds` object.", "structure")
@@ -66,22 +72,29 @@ validate_folds <- function(x) {
   m <- index_nfold(x$assessment)
   if (!m || m != index_nfold(x$omission) || length(x$labels) != m) abort_naboer("Fold counts do not match.", "structure")
   assessment_sizes <- index_sizes(x$assessment)
-  omission_sizes <- index_sizes(x$omission)
+  combined <- inherits(x$omission, "naboer_combined")
+  # For new combined designs count membership during the validation pass.
+  count <- combined && is.null(x$omission$sizes)
+  omission_sizes <- if (count) numeric(m) else index_sizes(x$omission)
   if (anyNA(c(assessment_sizes, omission_sizes)) ||
     any(!is.finite(c(assessment_sizes, omission_sizes))) ||
     any(c(assessment_sizes, omission_sizes) < 0)) {
     abort_naboer("Membership sizes must be finite and nonnegative.", "indices")
   }
   if (any(assessment_sizes < 1)) abort_naboer("Assessment sets must be nonempty.", "indices")
-  if (any(omission_sizes >= x$ctx$n)) abort_naboer("Every fold must leave a nonempty analysis set.", "indices")
   # Compact stores have vectorised validation; general sets are checked fold
   # by fold. No expanded list is retained during validation.
   a <- x$assessment
   o <- x$omission
-  if (!validate_compact_membership(x)) {
+  # When packing a cached focal design, check each size and focal row
+  # as we write it. Plain validation still checks all the sets here.
+  defer <- packing && combined && !count && identical(a, point_index(x$ctx$n))
+  if (!defer && !validate_compact_membership(x)) {
     for (i in seq_len(m)) {
       aa <- index_get(a, i)
       oo <- index_get(o, i)
+      if (count) omission_sizes[i] <- length(oo)
+      if (length(oo) != omission_sizes[i]) abort_naboer("Inconsistent omission sizes.", "indices")
       if (anyNA(c(aa, oo)) || any(c(aa, oo) < 1L | c(aa, oo) > x$ctx$n) ||
         anyDuplicated(aa) || anyDuplicated(oo)) {
         abort_naboer("Invalid or duplicated membership indices.", "indices")
@@ -89,7 +102,8 @@ validate_folds <- function(x) {
       if (!all(aa %in% oo)) abort_naboer("Assessment must be included in omission.", "indices")
     }
   }
-  invisible(x)
+  if (any(omission_sizes >= x$ctx$n)) abort_naboer("Every fold must leave a nonempty analysis set.", "indices")
+  list(assessment = assessment_sizes, omission = omission_sizes, check_focal = defer)
 }
 
 #' Leave-one-observation-out folds

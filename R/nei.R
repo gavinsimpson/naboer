@@ -44,7 +44,7 @@
 #' @export
 as_nei <- function(x, sample = NULL, jackknife = NULL,
                    max_bytes = getOption("naboer.max_bytes", 1024^3), data = NULL) {
-  validate_folds(x)
+  sizes <- checked_fold_sizes(x, packing = TRUE)
   if (!is.null(data)) check_fold_row_count(x, data)
   m <- index_nfold(x$assessment)
   check_nei_fold_count(m)
@@ -61,9 +61,9 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
     if (needs_covariance_workaround && nei_samples_all_folds(sample, m)) sample <- NULL
   }
   if (!is.numeric(max_bytes) || length(max_bytes) != 1L || is.na(max_bytes) || max_bytes < 0) abort_naboer("`max_bytes` must be nonnegative or Inf.")
-  omission_sizes <- index_sizes(x$omission)
+  omission_sizes <- sizes$omission
   check_nei_scalar_sample(sample, omission_sizes, version)
-  assessment_sizes <- index_sizes(x$assessment)
+  assessment_sizes <- sizes$assessment
   lengths <- c(sum(assessment_sizes), sum(omission_sizes))
   if (any(lengths > .Machine$integer.max) || m > .Machine$integer.max) abort_naboer("The packed structure exceeds mgcv's integer index limit. Reduce the number or width of folds.", "overflow")
   bytes <- 4 * (sum(lengths) + 2 * m)
@@ -81,11 +81,11 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
     }
   }
   a <- if (identical(x$assessment, x$omission)) d else
-    pack_index(x$omission, folds = fold_order, sizes = omission_sizes)
+    pack_index(x$omission, folds = fold_order, sizes = omission_sizes, check_focal = sizes$check_focal)
   out <- list(a = a$values, ma = a$ends, d = d$values, md = d$ends)
   if (!is.null(sample)) out$sample <- sample
   if (!is.null(jackknife)) out$jackknife <- jackknife
-  # validate_folds() already checked membership before packing.
+  # Membership was checked before or during packing.
   validate_nei_version(out, x$ctx$n, version, membership_checked = TRUE)
   out
 }

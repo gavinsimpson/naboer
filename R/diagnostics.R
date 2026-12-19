@@ -41,8 +41,8 @@ as_tibble.naboer_folds <- function(x, ..., folds = NULL, membership = FALSE,
                                    .rows = NULL, .name_repair = "check_unique") {
   rlang::check_dots_empty()
   selected <- fold_selection(x, folds)
-  aa <- index_sizes(x$assessment)[selected]
-  oo <- index_sizes(x$omission)[selected]
+  aa <- index_sizes(x$assessment, selected)
+  oo <- index_sizes(x$omission, selected)
   out <- tibble::tibble(
     fold = x$labels[selected], n_assessment = aa,
     n_omission = oo, n_analysis = x$ctx$n - oo,

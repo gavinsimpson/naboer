@@ -53,7 +53,24 @@ index_nfold <- function(x) {
   }
 }
 
-index_sizes <- function(x) {
+index_sizes <- function(x, folds = NULL) {
+  if (!is.null(folds)) {
+    if (inherits(x, "naboer_multiranges")) return(x$sizes[folds])
+    if (inherits(x, "naboer_shared")) return(index_sizes(x$members, x$lookup[folds]))
+    if (inherits(x, "naboer_packed")) {
+      previous <- numeric(length(folds))
+      later <- folds > 1L
+      previous[later] <- x$ends[folds[later] - 1L]
+      return(x$ends[folds] - previous)
+    }
+    if (inherits(x, "naboer_combined")) {
+      if (!is.null(x$sizes)) return(x$sizes[folds])
+      return(vapply(folds, function(i) length(index_get(x, i)), numeric(1)))
+    }
+    width <- pmax(0, as.double(x$end[folds]) - x$start[folds] + 1)
+    if (inherits(x, "naboer_ranges")) return(width)
+    return(as.double(x$domain_end[folds]) - x$domain_start[folds] + 1 - width)
+  }
   if (inherits(x, "naboer_ranges")) {
     pmax(0, as.double(x$end) - x$start + 1)
   } else if (inherits(x, "naboer_shared")) {
@@ -61,7 +78,7 @@ index_sizes <- function(x) {
   } else if (inherits(x, "naboer_temporal_complement")) {
     as.double(x$domain_end) - x$domain_start + 1 - pmax(0, x$end - x$start + 1)
   } else if (inherits(x, "naboer_combined")) {
-    vapply(seq_len(index_nfold(x)), function(i) length(index_get(x, i)), numeric(1))
+    if (!is.null(x$sizes)) x$sizes else index_sizes(x, seq_len(index_nfold(x)))
   } else if (inherits(x, "naboer_multiranges")) {
     x$sizes
   } else {
@@ -190,7 +207,7 @@ pack_ranges <- function(x, sizes) {
   list(values = values, ends = ends)
 }
 
-pack_index <- function(x, folds = NULL, sizes = index_sizes(x)) {
+pack_index <- function(x, folds = NULL, sizes = index_sizes(x), check_focal = FALSE) {
   if (is.null(folds)) {
     if (inherits(x, "naboer_ranges") && is.null(x$order) && identical(x$start, x$end)) {
       return(list(values = as.integer(x$start), ends = seq_along(x$start)))
@@ -212,6 +229,9 @@ pack_index <- function(x, folds = NULL, sizes = index_sizes(x)) {
   for (i in seq_along(folds)) {
     k <- sizes[[i]]
     rows <- index_get(x, folds[[i]])
+    if (check_focal && !folds[[i]] %in% rows) {
+      abort_naboer("Assessment must be included in omission.", "indices")
+    }
     if (length(rows) != k) abort_naboer("Membership size does not match stored indices.", "indices")
     if (k) {
       if (!inherits(x, c("naboer_multiranges", "naboer_combined"))) rows <- sort.int(rows)
@@ -333,6 +353,7 @@ validate_index <- function(x, n) {
     }
     for (z in x$indices) validate_index(z, n)
     if (length(unique(vapply(x$indices, index_nfold, integer(1)))) != 1L) fail()
+    if (!is.null(x$sizes) && (!whole(x$sizes, 0, n) || length(x$sizes) != index_nfold(x))) fail()
   } else {
     fail()
   }
