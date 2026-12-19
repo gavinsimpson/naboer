@@ -62,6 +62,54 @@ spatial_engine <- function(geom) {
   if (!sf::st_is_longlat(geom)) "GEOS" else if (sf::sf_use_s2()) "s2" else "ellipsoidal"
 }
 
+spatial_filter_hits <- function(geom, rows, hits, radius, engine, limit = 100000L) {
+  sizes <- lengths(hits)
+  # With s2 disabled, sf rebuilds two geometries per pair in elementwise
+  # mode. Use its one-to-many ellipsoidal calculation instead.
+  if (engine == "ellipsoidal") {
+    return(lapply(seq_along(rows), function(j) {
+      ids <- hits[[j]]
+      if (!length(ids)) return(integer())
+      keep <- logical(length(ids))
+      for (start in seq.int(1, length(ids), by = limit)) {
+        i <- seq.int(start, min(length(ids), start + as.double(limit) - 1))
+        d <- sf::st_distance(geom[rows[[j]]], geom[ids[i]])
+        keep[i] <- as.numeric(d) <= radius
+      }
+      as.integer(ids[keep])
+    }))
+  }
+  target <- as.integer(unlist(hits, use.names = FALSE))
+  source <- rep.int(seq_along(rows), sizes)
+  keep <- logical(length(target))
+  if (length(target)) {
+    for (start in seq.int(1, length(target), by = limit)) {
+      i <- seq.int(start, min(length(target), start + as.double(limit) - 1))
+      distances <- sf::st_distance(geom[rows[source[i]]], geom[target[i]], by_element = TRUE)
+      keep[i] <- as.numeric(distances) <= radius
+    }
+  }
+  unname(split(target[keep], factor(source[keep], levels = seq_along(rows))))
+}
+
+# Map neighbouring geometries to occupied groups in the current domain.
+spatial_group_targets <- function(geometry, domains, membership) {
+  targets <- vector("list", length(geometry))
+  lookup <- integer(max(geometry))
+  indexed <- inherits(membership, "naboer_index")
+  for (groups in split(seq_along(geometry), domains)) {
+    lookup[geometry[groups]] <- groups
+    for (i in groups) {
+      g <- geometry[[i]]
+      neighbours <- if (indexed) index_get(membership, g) else membership[[g]]
+      ids <- lookup[neighbours]
+      targets[[i]] <- sort.int(ids[ids > 0L])
+    }
+    lookup[geometry[groups]] <- 0L
+  }
+  targets
+}
+
 # Query unique geometries first, then expand to observation rows only when needed.
 spatial_membership <- function(ctx, window) {
   if (!inherits(window, "naboer_spatial_window")) {
@@ -100,8 +148,11 @@ spatial_membership <- function(ctx, window) {
     }
     if (!inherits(boxes, "sfc")) boxes <- sf::st_sfc(boxes, crs = sf::st_crs(geom))
   }
-  for (start in seq.int(1L, length(unique_geom), by = as.integer(batch_size))) {
-    rows <- seq.int(start, min(length(unique_geom), start + batch_size - 1L))
+  # Bound the worst-case number of candidate pairs in a dense search.
+  batch_size <- min(as.double(batch_size), max(1, floor(1e6 / length(unique_geom))))
+  engine <- spatial_engine(geom)
+  for (start in seq.int(1, length(unique_geom), by = batch_size)) {
+    rows <- seq.int(start, min(length(unique_geom), start + batch_size - 1))
     hits <- if (geographic) {
       sf::st_is_within_distance(unique_geom[rows], unique_geom,
         dist = search_radius, sparse = TRUE
@@ -109,11 +160,7 @@ spatial_membership <- function(ctx, window) {
     } else {
       sf::st_intersects(boxes[rows], unique_geom, sparse = TRUE)
     }
-    membership[rows] <- lapply(seq_along(rows), function(j) {
-      candidates <- hits[[j]]
-      distances <- sf::st_distance(unique_geom[rows[[j]]], unique_geom[candidates])
-      as.integer(candidates[as.numeric(distances) <= radius])
-    })
+    membership[rows] <- spatial_filter_hits(unique_geom, rows, hits, radius, engine)
   }
   # Distinct domains may share a geometry, but never an omission set.
   pair <- group_ids(tibble::tibble(geometry = lookup, domain = ctx$domains), c("geometry", "domain"))
@@ -123,11 +170,7 @@ spatial_membership <- function(ctx, window) {
   counts <- tabulate(group)
   group_ends <- cumsum(counts)
   group_starts <- c(1L, head(group_ends, -1L) + 1L)
-  domain_groups <- split(seq_along(first), ctx$domains[first])
-  targets <- lapply(first, function(i) {
-    candidates <- domain_groups[[as.character(ctx$domains[[i]])]]
-    candidates[lookup[first[candidates]] %in% membership[[lookup[[i]]]]]
-  })
+  targets <- spatial_group_targets(lookup[first], ctx$domains[first], membership)
   target_sizes <- lengths(targets)
   targets <- as.integer(unlist(targets, use.names = FALSE))
   starts <- group_starts[targets]
@@ -503,8 +546,7 @@ spatiotemporal_membership <- function(ctx, spatial, window, within = "domain") {
   first <- vapply(positions, function(z) order[z[[1L]]], integer(1))
   first_geometry <- geometry[first]
   first_domain <- domains[first]
-  # Link geometry neighbours to temporal groups within the same domain/key.
-  domain_groups <- split(seq_along(first), first_domain)
+  targets <- spatial_group_targets(first_geometry, first_domain, spatial$group_members)
   bounds <- temporal_window_bounds(x, window)
   # Use the same time scale at every site in a temporal domain.
   anchors <- tapply(bounds$time, domains, min)
@@ -513,10 +555,7 @@ spatiotemporal_membership <- function(ctx, spatial, window, within = "domain") {
   for (group in seq_along(positions)) {
     focal_rows <- order[positions[[group]]]
     anchor <- anchors[[first_domain[[group]]]]
-    neighbours <- index_get(spatial$group_members, first_geometry[[group]])
-    candidates <- domain_groups[[as.character(first_domain[[group]])]]
-    target_groups <- candidates[first_geometry[candidates] %in% neighbours]
-    for (target in target_groups) {
+    for (target in targets[[group]]) {
       target_positions <- positions[[target]]
       target_values <- bounds$time[order[target_positions]]
       interval <- temporal_window_positions(bounds, focal_rows, target_values, anchor)

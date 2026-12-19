@@ -36,6 +36,8 @@
 
 ## User visible changes
 
+* Spatial searches check distances in batches and look up nearby sites
+  within each group directly.
 * The minimum supported R version is now 4.4.0.
 * A default installation now includes mgcv for NCV integration, clock for
   calendar windows, blocks and forecasts, and units for distance specifications.

@@ -526,3 +526,15 @@ test_that("geocentric coordinates are rejected and projected height is ignored",
     expect_equal(assessment_indices(spatial_folds(map, m)), list(1:2, 3L))
   }
 })
+
+test_that("spatial batches keep empty candidate groups and split dense pairs", {
+  skip_if_not_installed("sf")
+  d <- spatial_points(0:4)
+  hits <- list(1:5, integer(), 1:5)
+  expected <- list(1:2, integer(), 2:4)
+  expect_identical(spatial_filter_hits(d$geometry, 1:3, hits, 1, "GEOS", limit = 2L), expected)
+  old <- options(naboer.spatial_batch_size = .Machine$integer.max)
+  on.exit(options(old))
+  expect_equal(spatial_sets(prepare_data(d), units::set_units(1, "m")),
+    list(1:2, 1:3, 2:4, 3:5, 4:5))
+})
