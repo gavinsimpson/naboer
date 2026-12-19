@@ -16,14 +16,19 @@ check_count <- function(x, name, minimum = 1L) {
   as.integer(x)
 }
 
-select_cols <- function(data, quo, arg, allow_empty = TRUE) {
+select_cols <- function(data, quo, arg, default = character(), required = FALSE) {
+  if (!required && rlang::quo_is_null(quo)) {
+    missing <- setdiff(default, names(data))
+    if (length(missing)) {
+      abort_naboer(paste0("Missing columns for `", arg, "`: ", paste(missing, collapse = ", ")), "alignment")
+    }
+    return(default)
+  }
   out <- names(tidyselect::eval_select(quo, data, allow_rename = FALSE))
-  if (!allow_empty && !length(out)) abort_naboer(paste0("Select at least one column for `", arg, "`."))
+  if (!length(out)) {
+    abort_naboer(paste0("`", arg, "` matched no columns. Select at least one column."))
+  }
   out
-}
-
-stored_selection <- function(columns) {
-  rlang::new_quosure(rlang::expr(tidyselect::all_of(!!columns)), rlang::base_env())
 }
 
 group_ids <- function(data, columns) {
@@ -54,9 +59,9 @@ with_seed <- function(seed, code) {
 }
 
 prepare_data <- function(data, key = rlang::quo(NULL), index = rlang::quo(NULL),
-                         by = rlang::quo(NULL), id = rlang::quo(NULL)) {
+                         by = rlang::quo(NULL), id = rlang::quo(NULL), stored = NULL) {
   if (!is.data.frame(data)) abort_naboer("`data` must be a data frame.")
-  if (inherits(data, "grouped_df") && rlang::quo_is_null(by)) {
+  if (inherits(data, "grouped_df") && rlang::quo_is_null(by) && !length(stored$by)) {
     abort_naboer("Specify independent domains with `.by`, or `ungroup()` the input.")
   }
   inferred_key <- inferred_index <- character()
@@ -76,10 +81,15 @@ prepare_data <- function(data, key = rlang::quo(NULL), index = rlang::quo(NULL),
   data <- tibble::as_tibble(data)
   if (nrow(data) < 2L) abort_naboer("`data` must contain at least two observations.")
   if (anyDuplicated(names(data))) abort_naboer("Column names must be unique.")
-  keys <- if (rlang::quo_is_null(key)) inferred_key else select_cols(data, key, "key")
-  times <- if (rlang::quo_is_null(index)) inferred_index else select_cols(data, index, "index")
-  bys <- select_cols(data, by, ".by")
-  ids <- select_cols(data, id, "id")
+  # A saved design can deliberately have no key or index, even if the data
+  # supplied later would normally provide one.
+  if (is.null(stored)) {
+    stored <- list(key = inferred_key, index = inferred_index, by = character(), id = character())
+  }
+  keys <- select_cols(data, key, "key", stored$key)
+  times <- select_cols(data, index, "index", stored$index)
+  bys <- select_cols(data, by, ".by", stored$by)
+  ids <- select_cols(data, id, "id", stored$id)
   ctx <- list(
     data = data, n = nrow(data), key = keys, index = times, by = bys,
     id = ids, domains = group_ids(data, bys), source = source

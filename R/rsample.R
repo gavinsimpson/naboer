@@ -76,28 +76,19 @@ from_rset <- function(x, id = NULL, key = NULL, index = NULL, .by = NULL) {
   if (!all(vapply(x$splits, function(split) identical(split$data, data), logical(1)))) {
     abort_naboer("All resamples must refer to identical data in identical row order.")
   }
-  selections <- list(
-    key = rlang::enquo(key), index = rlang::enquo(index),
-    by = rlang::enquo(.by), id = rlang::enquo(id)
-  )
   columns <- attr(x, "naboer_columns", exact = TRUE)
   if (!is.null(columns)) {
-    fields <- names(selections)
+    fields <- c("key", "index", "by", "id")
     if (!is.list(columns) || !setequal(names(columns), fields) ||
       anyDuplicated(names(columns)) || !all(vapply(columns, function(z) {
       is.character(z) && !anyNA(z) && !anyDuplicated(z) && all(z %in% names(data))
     }, logical(1)))) {
       abort_naboer("Stored resample column metadata is invalid or refers to missing columns.", "alignment")
     }
-    for (field in fields) {
-      if (rlang::quo_is_null(selections[[field]])) {
-        selections[[field]] <- stored_selection(columns[[field]])
-      }
-    }
   }
   ctx <- prepare_data(data,
-    key = selections$key, index = selections$index,
-    by = selections$by, id = selections$id
+    key = rlang::enquo(key), index = rlang::enquo(index),
+    by = rlang::enquo(.by), id = rlang::enquo(id), stored = columns
   )
   if (ctx$n != nrow(data) || (!is.null(ctx$source) &&
     !identical(ctx$source$.source_row, seq_len(nrow(data))))) {

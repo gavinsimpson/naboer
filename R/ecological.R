@@ -16,7 +16,7 @@
 group_folds <- function(data, group, v = NULL, balance = TRUE, seed = NULL,
                         .by = NULL, id = NULL) {
   ctx <- prepare_data(data, by = rlang::enquo(.by), id = rlang::enquo(id))
-  cols <- select_cols(ctx$data, rlang::enquo(group), "group", allow_empty = FALSE)
+  cols <- select_cols(ctx$data, rlang::enquo(group), "group", required = TRUE)
   check_ecological_columns(ctx$data, cols, "group")
   block <- group_ids(ctx$data, cols)
   group_folds_from_blocks(ctx, block, v, balance, seed,
@@ -297,7 +297,7 @@ validate_tree <- function(tree) {
 
 observed_taxa <- function(ctx, tree, taxon) {
   validate_tree(tree)
-  cols <- select_cols(ctx$data, taxon, "taxon", allow_empty = FALSE)
+  cols <- select_cols(ctx$data, taxon, "taxon", required = TRUE)
   if (length(cols) != 1L) abort_naboer("Select exactly one `taxon` column.")
   check_ecological_columns(ctx$data, cols, "taxon")
   taxa <- as.character(ctx$data[[cols]])

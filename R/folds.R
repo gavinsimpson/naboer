@@ -113,6 +113,7 @@ loo_folds <- function(data, .by = NULL, id = NULL) {
 #' @export
 vfold_folds <- function(data, v = 10L, group = NULL, balance = TRUE, seed = NULL,
                         .by = NULL, id = NULL) {
+  if (is.null(v)) abort_naboer("`v` must be a whole number >= 2.")
   ctx <- prepare_data(data, by = rlang::enquo(.by), id = rlang::enquo(id))
   cols <- select_cols(ctx$data, rlang::enquo(group), "group")
   if (length(cols) && anyNA(ctx$data[cols])) abort_naboer("Group columns contain missing values.", "missing")
@@ -180,11 +181,7 @@ prepare_fold_context <- function(x, data, key = rlang::quo(NULL), index = rlang:
   if (missing(data)) {
     abort_naboer("Supply the original observations in `data`.", "data")
   }
-  ctx <- prepare_data(data,
-    key = if (rlang::quo_is_null(key)) stored_selection(x$ctx$key) else key,
-    index = if (rlang::quo_is_null(index)) stored_selection(x$ctx$index) else index,
-    by = stored_selection(x$ctx$by), id = stored_selection(x$ctx$id)
-  )
+  ctx <- prepare_data(data, key = key, index = index, stored = x$ctx)
   check_fold_row_count(x, ctx$data)
   ctx
 }

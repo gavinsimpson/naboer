@@ -93,6 +93,41 @@ test_that("data domains, identifiers and grouped input are explicit", {
   expect_error(as_nei(folds, data = x[-1, ]), "rows", class = "naboer_error_alignment")
 })
 
+test_that("a supplied selector must match at least one column", {
+  x <- tibble::tibble(site = rep(letters[1:3], each = 4), time = 1:12)
+  expect_error(vfold_folds(x, v = 2, group = tidyselect::starts_with("group_"), seed = 42),
+    "group.*no columns"
+  )
+  expect_error(vfold_folds(x, v = NULL), "v.*2")
+  expect_error(loo_folds(dplyr::group_by(x, site), .by = tidyselect::any_of("missing")),
+    "[.]by.*no columns"
+  )
+  expect_error(loo_folds(x, id = tidyselect::any_of("missing")), "id.*no columns")
+  expect_error(temporal_folds(x, time_span(2), index = time, key = tidyselect::any_of("missing")),
+    "key.*no columns"
+  )
+  expect_error(temporal_folds(x, time_span(2), index = tidyselect::any_of("missing")),
+    "index.*no columns"
+  )
+  default <- vfold_folds(x, v = 2, seed = 42)
+  explicit <- vfold_folds(x, v = 2, group = NULL, .by = NULL, id = NULL, seed = 42)
+  expect_identical(default, explicit)
+  expect_identical(fold_data(default, x), x)
+  expect_error(fold_data(default, dplyr::group_by(x, site)), "ungroup")
+  expect_error(fold_data(loo_folds(x, .by = site), x["time"]), "Missing columns.*site")
+  expect_length(assessment_indices(group_folds(x, site, v = NULL)), 3L)
+})
+
+test_that("empty stored metadata takes precedence over inferred series columns", {
+  skip_if_not_installed("tsibble")
+  x <- tibble::tibble(site = rep(letters[1:3], each = 4), time = 1:12)
+  series <- tsibble::as_tsibble(x, key = site, index = time)
+  ctx <- prepare_fold_context(loo_folds(x), series)
+  expect_identical(ctx$key, character())
+  expect_identical(ctx$index, character())
+  expect_identical(loo_folds(series)$ctx$key, "site")
+})
+
 test_that("packed export guards allocation and preserves optional settings", {
   folds <- loo_folds(tibble::tibble(y = 1:8))
   plain <- as_nei(folds)

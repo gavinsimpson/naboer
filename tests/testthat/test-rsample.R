@@ -171,6 +171,15 @@ test_that("round trips preserve independent domains and temporal column metadata
   )
 })
 
+test_that("empty stored selections can be restored but empty overrides fail", {
+  skip_if_not_installed("rsample")
+  x <- tibble::tibble(time = 1:6)
+  original <- loo_folds(x)
+  resamples <- as_rset(original, x)
+  expect_identical(from_rset(resamples)$ctx, original$ctx)
+  expect_error(from_rset(resamples, key = tidyselect::any_of("missing")), "key.*no columns")
+})
+
 test_that("stale resample metadata and invalid recovered identifiers are rejected", {
   skip_if_not_installed("rsample")
   x <- tibble::tibble(id = 1:8, time = 1:8)
