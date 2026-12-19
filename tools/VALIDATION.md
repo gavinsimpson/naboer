@@ -1,106 +1,122 @@
-# Release-candidate validation — 2026-10-17
+# Validation of naboer 0.1.0
 
-Candidate **0.1.0**. No release tag or CRAN submission has been made. See
-`tools/REVIEW.md` for the API/scientific review and documented limits.
+## Review follow-up on 19 December 2026
 
-## Local candidate checks
+The package source checked was `a3cc095` on `gls/review-followup`.
+The build used a clean copy of the tracked files. The resulting
+`naboer_0.1.0.tar.gz` had MD5 `5f55c719bcbf5475394e4d442736d402`.
+This record and the benchmark results in `tools/` are excluded from the build.
 
-- R 4.6.1, macOS Tahoe 26.6.1, arm64; Apple M1 Pro, 32 GiB RAM.
-- Optional adapters: mgcv 1.9-4, sf 1.1-3, clock 0.7.4, ape 5.8-1,
-  rsample 1.3.2, tsibble 1.2.0 and cubble 1.0.0. Spatial libraries:
-  GEOS 3.13.0, GDAL 3.8.5 and PROJ 9.5.1.
-- `devtools::test()`: **651 assertions, 0 failures/warnings/skips**, with all
-  optional integrations installed. Weighted Gaussian refits check block
-  assessments, repeated scoring and large omissions independently.
-- `covr::package_coverage()` (covr 3.6.5): **97.20% overall**, **96.61% core**
-  across folds/indices/nei/utils. `tools/coverage-gate.R` passes.
-- `R CMD build .`: all five vignettes built. Candidate tarball
-  `naboer_0.1.0.tar.gz` has MD5 `76ba4b53f8e377e5293bc7e3e4d3d24f`.
-- `R CMD check --as-cran naboer_0.1.0.tar.gz`: **0 errors, 0 warnings, 1 NOTE**.
-  The only incoming NOTE says **New submission**. No development-version or
-  unpublished-URL diagnostic remains. PDF/HTML manuals, examples, tests and
-  vignette rebuilding were included. No `--no-manual`, `--no-build-vignettes`,
-  force-Suggests suppression or incoming-check suppression was used.
-- `pkgdown::build_site()`: reference pages and all five articles built. Upstream
-  Pandoc deprecation messages for `--mathml`/`--mathjax` did not prevent building;
-  they are not R CMD check warnings. A representative manual page was visually
-  inspected.
-- All README R examples were separately executed successfully against 0.1.0,
-  including the fitted GAM and combined spatial/temporal workflow.
-- Added R code/examples use quoted package names in `library()` calls.
-- `git diff --check`: clean.
+### Package checks
 
-Full check/site commands used approved network access for incoming and URL
-checks. Formatter caching was disabled because the sandbox could not write the
-default user cache; this did not affect package checks.
+- R 4.6.2 on macOS Tahoe 26.7.3, arm64, Apple M1 Pro. The full check used
+  mgcv 1.9-5, sf 1.1-4, clock 0.7.4, cubble 1.0.0, tsibble 1.2.0,
+  rsample 1.3.2 and ape 5.8-1.
+- `R CMD build naboer` and `R CMD check --as-cran naboer_0.1.0.tar.gz`
+  completed with **0 errors, 0 warnings and 1 NOTE**. The extra incoming
+  checks enabled by `--as-cran` reported **New submission** because the
+  package is new to CRAN. An earlier incoming check also flagged a data
+  citation. The final check accepted the Rd DOI markup. No validation was
+  disabled. The checks included examples, all six vignettes and their
+  rebuilds, tests and both HTML and PDF manuals.
+- The full test suite passed **981 assertions** with no failures, warnings
+  or skips. Running the same suite with mgcv 1.9-4 in a separate library
+  gave the same result. The source index listed 1.9-5 when checked.
+  The CI job for 1.9-7 will run the covariance comparisons when that
+  release is available. The simulated version tests only check the
+  package's choice of code path.
+- At `69162b0`, before the citation-only change, covr 4.1.0 measured
+  **96.48% overall** and **97.42%** for folds, indices, nei and utils.
+  Both thresholds in `tools/coverage-gate.R` passed.
+- A separate package install passed the 13 minimal assertions without
+  loading dplyr. The local machine had optional packages installed.
+  Testing on a machine with just the required packages remains a CI task.
+- Both README examples, the visible code in the fold diagrams and a
+  corrected local copy of the untracked walkthrough ran successfully.
+  pkgdown 2.2.1 built all six articles and the reference site locally.
+  Internal links and anchors checked across 42 home, article and reference
+  pages all resolved. Pandoc reported deprecated `--mathml` and `--mathjax`
+  options during site generation. These messages came from the site tools.
+- An independent calculation using integer ticks matched the training
+  and assessment sets in 1,423 forecasts across 48 fractional schedules.
+  Additional checks covered subsecond steps at large positive and negative
+  timestamps, including modern POSIXct dates.
 
-## Million-row candidate benchmarks
+### Memory and timing
 
-Both R scripts ran with `/usr/bin/time -l`. Successful timing runs used approved
-access because the sandbox blocked the utility's macOS `sysctl` query. The two
-processes briefly overlapped; timings are observations, not controlled speed
-comparisons or guarantees.
+Run these separately from the routine tests. Prefix each command with
+`/usr/bin/time -l` on macOS to measure the whole process.
 
-| Fixture | Observations | Omission memberships | Construction | Packed output |
-|---|---:|---:|---:|---:|
-| Irregular unequal temporal series, sparse | 1,000,000 | 3,796,000 | 0.398 s | 27,184,000 bytes estimated |
-| Temporal whole-series exclusions | 1,000,000 | 1,078,979,374 | 0.338 s | 4,327,917,496 bytes estimated; guard rejects |
-| 1,000 stations × 1,000 times | 1,000,000 | 14,972,012 | 13.131 s | 71,888,736 bytes measured |
+```sh
+Rscript --vanilla benchmarks/temporal.R 1000000
+Rscript --vanilla benchmarks/spatial.R
+Rscript --vanilla benchmarks/spatiotemporal.R 1000000 --export
+Rscript --vanilla benchmarks/approximation.R 120 tools/approximation-grid.csv
+```
 
-Temporal process maximum RSS was **473,169,920 bytes**, peak footprint
-**456,721,320 bytes**. R heap high-water was 200.2 MiB for sparse and 272.1 MiB
-for dense construction. Sampled memberships matched direct scans.
+The timing runs used `69162b0`. The table shows elapsed seconds and
+the high-water marks reported by R for the million-row designs.
 
-Space-time export took **45.612 s**. Process maximum RSS was **1,429,880,832
-bytes**, peak footprint **1,301,382,824 bytes**. Export R heap high-water was
-**922.8 MiB**. Compact object size was 564,000,952 bytes, including canonical
-metadata. Five boundary/interior folds and packed endpoints matched full-data
-scans. No observation-level dense distance matrix was used.
+| Operation | Seconds | R heap (MiB) |
+|---|---:|---:|
+| Build sparse temporal folds | 0.737 | 293.4 |
+| Build dense temporal folds | 0.546 | 350.6 |
+| Build space-time folds at 1,000 stations | 17.111 | 841.5 |
+| Export all space-time folds to mgcv | 2.081 | 846.6 |
 
-RSS, macOS footprint, R heap high-water and final packed bytes are different
-measurements. The 1 GiB guard limits estimated exported arrays, not total process
-memory. Independent review probes also matched 24 projected/geographic joint
-queries and 30 hex-grid subset fixtures against direct references.
+The direct membership checks passed, including the moving locations,
+polygons and dense spatial groups. The dense time series represented
+1,078,979,374 memberships. The default 1 GiB limit correctly prevented an
+export estimated at 4,327,917,496 bytes. The space-time export held
+14,972,012 omissions and occupied 71,888,736 bytes. Peak resident memory
+for the whole process was 701,530,112 bytes for the time series and
+2,026,618,880 bytes for the space-time run. The export limit applies to
+the estimated integer vectors. The process also holds data, intermediate
+results and R itself.
 
-## Statistical evidence
+In the original review at `e034923`, the same space-time benchmark took
+12.51 seconds to build and 46.53 seconds to export. The new build took
+longer, and the export took less time. These are individual runs on a
+shared machine. Other validation tasks overlapped some runs.
 
-`benchmarks/approximation.R` compared eight radii for each of two families at
-n=120. `tools/approximation-review.csv` records all results; `tools/REVIEW.md`
-interprets them. All refits converged. Gaussian NCV/QNCV matched exact
-fixed-basis refits to <=3.3e-13 relative criterion discrepancy. At the widest
-Poisson window (maximum omission 80.8%), NCV differed by 15.36% and QNCV by
-68.98%, with maximum link prediction error 0.805. These are stress-test results,
-not general accuracy guarantees or smoothing/interval coverage validation.
+### Smaller comparisons during development
 
-Use `fit$gcv.ubre` for the fitted criterion: mgcv may update `fit$NCV` during
-covariance calculations under its default neighbourhood policy. The study keeps
-the full-data basis and penalty fixed.
+These local measurements compared `050c1a4` with the change to each
+operation. The outputs were checked for equality on the same inputs.
+Times are seconds for one run or the median where the table lists
+several runs. They illustrate the work avoided on these inputs.
 
-## Remote validation
+| Operation | Runs | Before | After |
+|---|---:|---:|---:|
+| Build neighbourhoods for 1,500 projected points, 2 m radius | 1 | 6.238 | 0.198 |
+| Buffer four groups of 1,000 observations by taxon | 3 | 0.096 | 0.008 |
+| Read 250 ten-row training sets from 100,000 rows | 1 | 4.553 | 0.005 |
+| Generate forecasts for times 0, 1 and 100,000 at unit steps | 1 | 2.209 | 0.044 |
+| Allocate 100,000 rows to ten folds | 3 | 0.172 | 0.041 |
+| Export 50,000 leave-one-out folds | 2 | 1.004 | 0.038 |
 
-The pre-review implementation at `92db241` passed the complete push matrix and
-minimal-dependency job. Codecov processed coverage, and the root site deployed:
+### Approximation study
 
-- [R-CMD-check](https://github.com/gavinsimpson/naboer/actions/runs/38979324226)
-- [Coverage](https://github.com/gavinsimpson/naboer/actions/runs/38979324131)
-- [pkgdown](https://github.com/gavinsimpson/naboer/actions/runs/38979324237)
-- [Pages](https://github.com/gavinsimpson/naboer/actions/runs/38979553126)
+[The grid results](approximation-grid.csv) record 144 comparisons at
+`a3cc095` with mgcv 1.9-5. Each of three simulated datasets had 120
+observations. For each family and each of eight window sizes, we compared
+smoothing parameters 0.02, 0.2 and 2. All refits converged. The exact
+refits used the same basis and penalty as the approximate fits.
 
-Reviewed candidate `617f710e95582a4159abf69d55fcda0edefc5ddd` passed:
+| Family | NCV chose the same value as exact refits | QNCV chose the same value |
+|---|---:|---:|
+| Gaussian | 24 of 24 | 24 of 24 |
+| Poisson | 23 of 24 | 18 of 24 |
 
-- [R-CMD-check 39008110486](https://github.com/gavinsimpson/naboer/actions/runs/39008110486):
-  release R on Linux/macOS/Windows, Linux devel/oldrel/R4.4 and minimal job.
-- [Coverage 39008110491](https://github.com/gavinsimpson/naboer/actions/runs/39008110491):
-  covr 97.20% overall, 96.61% core; OIDC upload accepted and Codecov state complete
-  for the exact candidate SHA. Codecov's display truncates overall to 97.19%.
-- [pkgdown 39008110499](https://github.com/gavinsimpson/naboer/actions/runs/39008110499)
-  and [Pages 39008233996](https://github.com/gavinsimpson/naboer/actions/runs/39008233996):
-  successful. Live root site returns HTTP 200 and shows 0.1.0; updated temporal,
-  forecasting API, approximation and spatial guidance were checked.
+These counts describe the minimum over three candidates. A finer search,
+different observations or a different model could change the comparison.
+The largest relative difference in Gaussian NCV scores was below
+`1e-11`. The differences for Poisson models varied substantially with the
+window. See the worked example in the introductory vignette.
 
-Standard CI uses `--no-manual`, skipping the PDF manual, and builds/checks
-vignettes. The minimal job uses `_R_CHECK_FORCE_SUGGESTS_=false` and intentionally
-tests core/minimal contexts without optional adapters. The full release job is
-dispatch-only and was not triggered. The successful full local candidate check
-includes the manual and all optional integrations. Subsequent evidence-only
-edits affect files excluded from the validated source package.
+### Earlier release evidence
+
+The [October validation record](https://github.com/gavinsimpson/naboer/blob/7d193cc/tools/VALIDATION.md)
+covers the 17 October 2026 candidate `617f710` with five vignettes and
+651 assertions. Its CI links, coverage figures and Pages deployment apply
+to that revision. The current branch has only been checked locally.
