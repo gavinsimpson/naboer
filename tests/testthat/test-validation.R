@@ -218,3 +218,29 @@ test_that("selected sizes and exports check combined memberships", {
   f$omission$indices[[2]]$end[1] <- 3L
   expect_error(as_nei(f), "included")
 })
+
+test_that("selected counts follow shared and packed folds in the requested order", {
+  packed <- list_index(list(c(1L, 3L), integer(), 2:4))
+  shared <- shared_index(packed, c(3L, 2L, 1L, 3L))
+  expect_equal(index_sizes(shared, c(4, 1, 3, 2)), c(3, 3, 2, 0))
+  expect_equal(index_sizes(shared, integer()), numeric())
+  expect_identical(index_get(shared, 2L), integer())
+  both <- combined_index(list(shared, point_index(4)), "intersection")
+  expect_equal(index_sizes(both), c(0, 0, 1, 1))
+  expect_identical(pack_index(both)$values, 3:4)
+  expect_error(validate_index(packed, 3), class = "naboer_error_indices")
+})
+
+test_that("multiple ranges pack correctly across the batch boundary", {
+  n <- 250000L
+  x <- structure(
+    list(start = c(2L, 1L, n), end = c(n, 1L, n), order = n:1,
+      ends = c(1, 1, 3), sizes = c(n - 1L, 0L, 2L)),
+    class = c("naboer_multiranges", "naboer_index")
+  )
+  expect_invisible(validate_index(x, n))
+  expect_equal(index_sizes(x, c(3, 1)), c(2, n - 1))
+  packed <- pack_index(x)
+  expect_identical(packed$ends, c(n - 1L, n - 1L, n + 1L))
+  expect_identical(packed$values, c(seq_len(n - 1L), 1L, n))
+})
