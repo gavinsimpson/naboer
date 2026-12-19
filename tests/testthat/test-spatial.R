@@ -37,6 +37,39 @@ test_that("indexed projected queries agree with brute-force distances", {
   expect_error(spatial_sets(ctx, radius), "positive")
 })
 
+check_spatial_boundary <- function(points) {
+  distances <- sf::st_distance(points)
+  radius <- distances[1L, 2L]
+  expect_true(distances[1L, 3L] > radius)
+  for (r in list(radius, 0 * radius)) {
+    expected <- lapply(seq_len(nrow(points)), function(i) unname(which(distances[i, ] <= r)))
+    expect_equal(spatial_sets(prepare_data(points), r), expected)
+  }
+}
+
+test_that("projected search boxes retain neighbours exactly at the radius", {
+  skip_if_not_installed("sf")
+  skip_if_not_installed("units")
+  points <- spatial_points(c(0.1, 1.1, 1.1 + 1e-15, 0.1, 4))
+  check_spatial_boundary(points)
+  w <- spatial_window(units::set_units(1, "m"))
+  folds <- buffer_folds(custom_folds(points, list(2L)), points, spatial = w)
+  expect_equal(omission_indices(folds), list(1:4))
+})
+
+test_that("geographic radius searches agree with direct distances at the boundary", {
+  skip_if_not_installed("sf")
+  skip_if_not_installed("units")
+  points <- spatial_points(c(0, 0.0001, 0.0001 + 1e-12, 0, 120), crs = 4326)
+  old <- sf::sf_use_s2()
+  on.exit(suppressMessages(sf::sf_use_s2(old)))
+  for (use_s2 in c(TRUE, FALSE)) {
+    if (!use_s2 && !requireNamespace("lwgeom", quietly = TRUE)) next
+    suppressMessages(sf::sf_use_s2(use_s2))
+    check_spatial_boundary(points)
+  }
+})
+
 test_that("station caching preserves domains, duplicates, and inclusive boundaries", {
   skip_if_not_installed("sf")
   skip_if_not_installed("units")

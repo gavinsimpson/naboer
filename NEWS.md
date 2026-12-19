@@ -39,7 +39,9 @@
   sampling field when all folds are selected. Reject explicit jackknife
   covariance for unsupported assessment layouts on those releases.
 * Preserve geometry type and coordinate precision when reusing spatial
-  neighbourhoods. Fold plots use the active geometry column.
+  neighbourhoods. Include neighbours exactly at the spatial radius in both
+  directions, using the distance reported by sf. Fold plots use the active
+  geometry column.
 * Keep cubble source row identifiers aligned when temporal conversion sorts
   observations, so rsample import rejects splits indexed in a different order.
 * Preserve time of day and fractional seconds under calendar shifts. Use the

@@ -65,7 +65,13 @@ spatial_membership <- function(ctx, window) {
     batch_size != floor(batch_size) || batch_size > .Machine$integer.max) {
     abort_naboer("`naboer.spatial_batch_size` must be a positive integer within the R index range.")
   }
-  if (!sf::st_is_longlat(geom)) {
+  # Pad only the candidate search. The final distance check uses the exact
+  # radius, even at zero. Geographic predicates work in metres on Earth.
+  geographic <- sf::st_is_longlat(geom)
+  if (geographic) {
+    radius <- as.numeric(units::set_units(window$radius, "m"))
+    search_radius <- radius + 1e-6 + 8 * .Machine$double.eps * radius
+  } else {
     radius <- as.numeric(units::set_units(window$radius, sf::st_crs(geom)$ud_unit,
       mode = "standard"
     ))
@@ -74,8 +80,9 @@ spatial_membership <- function(ctx, window) {
     } else {
       lapply(unique_geom, function(g) {
         b <- sf::st_bbox(g)
-        xx <- c(b[[1L]] - radius, b[[3L]] + radius)
-        yy <- c(b[[2L]] - radius, b[[4L]] + radius)
+        pad <- 8 * .Machine$double.eps * max(abs(b), radius)
+        xx <- c(b[[1L]] - radius - pad, b[[3L]] + radius + pad)
+        yy <- c(b[[2L]] - radius - pad, b[[4L]] + radius + pad)
         sf::st_polygon(list(cbind(xx[c(1, 2, 2, 1, 1)], yy[c(1, 1, 2, 2, 1)])))
       })
     }
@@ -83,22 +90,18 @@ spatial_membership <- function(ctx, window) {
   }
   for (start in seq.int(1L, length(unique_geom), by = as.integer(batch_size))) {
     rows <- seq.int(start, min(length(unique_geom), start + batch_size - 1L))
-    if (sf::st_is_longlat(geom)) {
-      hits <- sf::st_is_within_distance(unique_geom[rows], unique_geom,
-        dist = window$radius, sparse = TRUE
+    hits <- if (geographic) {
+      sf::st_is_within_distance(unique_geom[rows], unique_geom,
+        dist = search_radius, sparse = TRUE
       )
     } else {
-      hits <- sf::st_intersects(boxes[rows], unique_geom, sparse = TRUE)
-      hits <- lapply(seq_along(rows), function(j) {
-        candidates <- hits[[j]]
-        distances <- sf::st_distance(unique_geom[rep(rows[[j]], length(candidates))],
-          unique_geom[candidates],
-          by_element = TRUE
-        )
-        candidates[as.numeric(distances) <= radius]
-      })
+      sf::st_intersects(boxes[rows], unique_geom, sparse = TRUE)
     }
-    membership[rows] <- lapply(hits, as.integer)
+    membership[rows] <- lapply(seq_along(rows), function(j) {
+      candidates <- hits[[j]]
+      distances <- sf::st_distance(unique_geom[rows[[j]]], unique_geom[candidates])
+      as.integer(candidates[as.numeric(distances) <= radius])
+    })
   }
   # Distinct domains may share a geometry, but never an omission set.
   pair <- group_ids(tibble::tibble(geometry = lookup, domain = ctx$domains), c("geometry", "domain"))
