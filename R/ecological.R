@@ -162,7 +162,8 @@ phylogenetic_window <- function(tree, taxon, radius) {
 phylogenetic_folds <- function(data, tree, taxon, v = NULL, height = NULL,
                                clades = NULL, .by = NULL, id = NULL) {
   ctx <- prepare_data(data, by = rlang::enquo(.by), id = rlang::enquo(id))
-  taxa <- observed_taxa(ctx, tree, rlang::enquo(taxon))
+  matched <- observed_taxa(ctx, tree, rlang::enquo(taxon))
+  taxa <- matched$labels
   observed <- tree$tip.label[tree$tip.label %in% taxa]
   if (!is.null(clades)) {
     if (!is.null(v) || !is.null(height)) {
@@ -205,8 +206,8 @@ phylogenetic_folds <- function(data, tree, taxon, v = NULL, height = NULL,
   group_folds_from_blocks(
     ctx, block,
     spec = list(
-      strategy = "phylogenetic", taxon = rlang::as_label(rlang::enquo(taxon)),
-      v = v, height = height
+      strategy = "phylogenetic", taxon = matched$column,
+      clusters = v, height = height
     )
   )
 }
@@ -220,7 +221,8 @@ phylogenetic_membership <- function(ctx, window) {
   if (!inherits(window, "naboer_phylogenetic_window")) {
     abort_naboer("`phylogenetic` must be created with phylogenetic_window().")
   }
-  taxa <- observed_taxa(ctx, window$tree, window$taxon)
+  matched <- observed_taxa(ctx, window$tree, window$taxon)
+  taxa <- matched$labels
   observed <- unique(taxa)
   distances <- taxa_distances(window$tree, observed)
   limit <- phylogenetic_limit(window$radius)
@@ -246,7 +248,9 @@ phylogenetic_membership <- function(ctx, window) {
       membership[[lookup[[by_taxon[[j]][[1L]]]]]] <- neighbours
     }
   }
-  shared_index(list_index(membership), lookup)
+  out <- shared_index(list_index(membership), lookup)
+  attr(out, "taxon") <- matched$column
+  out
 }
 
 check_ecological_columns <- function(data, cols, arg) {
@@ -314,7 +318,7 @@ observed_taxa <- function(ctx, tree, taxon) {
   if (any(!taxa %in% tree$tip.label)) {
     abort_naboer("Every observed taxon must match a tree tip label.")
   }
-  taxa
+  list(labels = taxa, column = cols)
 }
 
 taxa_distances <- function(tree, taxa) {

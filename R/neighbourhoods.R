@@ -43,11 +43,21 @@ neighbourhoods <- function(data, spatial = NULL, temporal = NULL, phylogenetic =
   }
   new_folds(
     ctx, point_index(ctx$n), omit,
-    list(
-      strategy = "neighbourhood", spatial = spatial, temporal = temporal,
-      combine = combine, within = within,
-      spatial_engine = if (!is.null(spatial)) attr(parts$spatial, "spatial_engine")
-    )
+    c(list(strategy = "neighbourhood"), window_spec(
+      ctx, spatial, temporal, phylogenetic, combine, within, parts
+    ))
+  )
+}
+
+window_spec <- function(ctx, spatial, temporal, phylogenetic, combine, within, parts) {
+  if (!is.null(temporal) && is.null(within)) within <- "domain"
+  list(
+    spatial = spatial, temporal = temporal, combine = combine, within = within,
+    key = ctx$key, index = ctx$index, by = ctx$by,
+    spatial_engine = attr(parts$spatial, "spatial_engine"),
+    phylogenetic = if (!is.null(phylogenetic)) {
+      list(taxon = attr(parts$phylogenetic, "taxon"), radius = phylogenetic$radius)
+    }
   )
 }
 
@@ -90,11 +100,15 @@ buffer_folds <- function(x, data, spatial = NULL, temporal = NULL, phylogenetic 
   })
   spec <- x$spec
   # Older objects may contain caller-owned regions or a taxon quosure.
-  spec[c("regions", "phylogenetic", "clades")] <- NULL
+  spec[c("regions", "clades")] <- NULL
+  if (inherits(spec$phylogenetic, "naboer_phylogenetic_window")) spec$phylogenetic <- NULL
   if (!is.null(x$ctx$data) && !is.null(spec$blocks)) {
     spec$blocks <- as.integer(vctrs::vec_group_id(spec$blocks))
   }
-  spec$buffer <- list(spatial = spatial, temporal = temporal, combine = combine)
+  history <- spec[["buffers"]]
+  if (is.null(history) && !is.null(spec[["buffer"]])) history <- list(spec[["buffer"]])
+  spec$buffer <- window_spec(ctx, spatial, temporal, phylogenetic, combine, within, parts)
+  spec$buffers <- c(history, list(spec$buffer))
   out <- new_folds(ctx, x$assessment, sets, spec)
   out$labels <- x$labels
   out
