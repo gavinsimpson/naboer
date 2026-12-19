@@ -72,7 +72,11 @@ original row order.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Supply the original data. The observation count is checked after
 preparation, and the row order is assumed. For cubbles, preparation unfolds
-the observations and attaches their spatial data.</p>
+the observations and attaches their spatial data. If a measurement
+has the same name as the site geometry, the measurement keeps its name
+and the geometry gets a unique name. Use <code>attr(result, "sf_column")</code> to
+find the active geometry column. If other columns share a name but have
+different values, rename one of them before constructing folds.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

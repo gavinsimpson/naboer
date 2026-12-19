@@ -47,11 +47,29 @@
   are sampled and omit the sampling field when all folds are selected.
   Reject explicit jackknife covariance for unsupported assessment
   layouts on those releases.
+  [`validate_nei()`](https://gavinsimpson.github.io/naboer/reference/validate_nei.md)
+  now also flags complete focal folds in the wrong order and explicit
+  samples of all folds in lists supplied directly.
 - Preserve geometry type and coordinate precision when reusing spatial
-  neighbourhoods. Fold plots use the active geometry column.
+  neighbourhoods. Include neighbours exactly at the spatial radius in
+  both directions, using the distance reported by sf. Fold plots use the
+  active geometry column.
+- Keep square grid edges fixed when sites are removed, including when
+  the cell width is a fraction of a unit.
+- Report an error when a column selection matches nothing. This prevents
+  accidental splits within groups or pooling across series and domains.
+  [`vfold_folds()`](https://gavinsimpson.github.io/naboer/reference/vfold_folds.md)
+  also rejects `v = NULL`.
 - Keep cubble source row identifiers aligned when temporal conversion
   sorts observations, so rsample import rejects splits indexed in a
-  different order.
+  different order. Preserve measurements named `geometry`, the original
+  site geometry, matrix columns and the declared coordinate reference
+  system. Report conflicting site and observation values instead of
+  dropping a column.
 - Preserve time of day and fractional seconds under calendar shifts. Use
-  the initial span’s daylight-saving rules for the first forecast origin
-  and include elapsed-window boundaries consistently in both directions.
+  the initial span’s daylight-saving rules for the first forecast
+  origin. Retain partial days when mixing elapsed and calendar spans,
+  keep valid forecasts after a month-end adjustment, and avoid resolving
+  unused times past the data. Account for rounding at elapsed window,
+  block and forecast boundaries, while keeping explicit forecast
+  cut-offs exact.
