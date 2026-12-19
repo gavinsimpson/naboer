@@ -60,6 +60,45 @@ jobs:
         run: testthat::test_local(filter = "core|minimal")
         shell: Rscript {0}
 
+  mgcv:
+    name: mgcv ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.9-4', '1.9-7']
+    env:
+      MGCV_VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+          extra-packages: |
+            any::testthat
+            any::remotes
+      - name: Install the requested mgcv release when available
+        id: install
+        shell: Rscript {0}
+        run: |
+          target <- Sys.getenv("MGCV_VERSION")
+          repo <- "https://cloud.r-project.org"
+          current <- available.packages(repos = repo, type = "source", filters = list())["mgcv", "Version"]
+          if (package_version(current) < target) {
+            message("::notice::mgcv ", target, " has not been released on CRAN yet.")
+            cat("pending=true\n", file = Sys.getenv("GITHUB_OUTPUT"), append = TRUE)
+          } else {
+            remotes::install_version("mgcv", version = target, repos = repo,
+                                     dependencies = FALSE, upgrade = "never")
+          }
+      - name: Check NCV scores, sampling and covariance
+        if: steps.install.outputs.pending != 'true'
+        shell: Rscript {0}
+        run: |
+          stopifnot(packageVersion("mgcv") == Sys.getenv("MGCV_VERSION"))
+          testthat::test_local(filter = "core|mgcv|minimal", stop_on_failure = TRUE)
+
   release-check:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

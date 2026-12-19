@@ -131,7 +131,6 @@ test_that("sampled bam NCV receives complete neighbourhoods for covariance", {
 
 test_that("permuted focal folds and samples preserve mgcv covariance", {
   skip_if_not_installed("mgcv", minimum_version = "1.9.4")
-  skip_if_not(nei_needs_covariance_workaround(nei_mgcv_version()))
   n <- 80L
   rows <- seq_len(n)
   data <- data.frame(x = seq(0, 1, length.out = n))
