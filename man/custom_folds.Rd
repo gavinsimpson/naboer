@@ -12,10 +12,10 @@ custom_folds(data, assessment, omission = assessment, .by = NULL, id = NULL)
 \item{assessment, omission}{Lists of observation indices, one vector per fold.
 Omission defaults to assessment.}
 
-\item{.by}{Tidy selection of independent domain columns. These constrain
-generated dependence queries and qualify group/block identities. Custom
-indices and existing omissions are retained as supplied; V-fold allocation
-can combine whole blocks from several domains in one fold.}
+\item{.by}{Select columns that limit searches for neighbours and define
+group names. If two networks both have a station called A, \code{.by = network}
+treats them as different stations. A fold can still include stations
+from both networks. Custom row numbers are used as supplied.}
 
 \item{id}{Select a unique identifier to check the order of observations
 when you reuse the folds. See \code{\link[=fold_data]{fold_data()}}.}

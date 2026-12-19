@@ -1,8 +1,8 @@
 #' Convert between naboer folds and rsample resamples
 #'
-#' Analysis sets are the complement of omission sets. Assessment membership is
-#' preserved independently, including exclusion-only observations in buffered
-#' designs. Bootstrap resamples with duplicated analysis rows are not supported.
+#' Each split contains the rows used to fit the model and the rows whose
+#' predictions you score. Rows left out only as a buffer belong to neither
+#' set. Bootstrap samples with repeated training rows are unsupported.
 #' Resamples must index individual observations. Convert nested cubbles to
 #' their temporal face before creating resamples; spatial-row indices cannot
 #' safely be reused after expanding nested temporal observations.

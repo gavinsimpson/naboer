@@ -3,7 +3,7 @@
 \name{neighbourhoods}
 \alias{neighbourhoods}
 \alias{neighborhoods}
-\title{Construct focal-observation neighbourhoods}
+\title{Leave out one observation and its neighbours}
 \usage{
 neighbourhoods(
   data,
@@ -53,9 +53,10 @@ spatiotemporal searches.}
 A compact \code{naboer_folds} object.
 }
 \description{
-Each observation is assessed once, omitting its dependence neighbourhood.
-Multiple windows require explicit union or intersection. Series keys identify
-observations; \code{.by} prevents dependence across independent domains.
+Score one observation at a time. Leave it and its neighbours out of the
+fit. Use \code{key} to identify a series. Use \code{.by} to restrict the search to
+rows in the same group. With several windows, use \code{"intersection"} for
+neighbours inside every window or \code{"union"} for those inside any window.
 \code{neighborhoods()} is the US English spelling of this function.
 }
 \examples{

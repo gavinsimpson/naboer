@@ -13,8 +13,9 @@ temporal_window(before, after = before)
 A temporal window specification.
 }
 \description{
-Window boundaries are inclusive. Elapsed windows compare the time difference
-to the requested span, allowing for floating-point roundoff at the boundary.
+Choose how far to look before and after each observation. The same span
+applies in both directions unless you supply \code{after}. Both boundaries are
+included. Elapsed windows allow for rounding when comparing times.
 }
 \examples{
 x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))

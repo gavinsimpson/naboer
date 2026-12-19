@@ -35,8 +35,9 @@ row numbers. Required to resolve overlapping custom regions.}
 
 \item{origin}{Optional numeric x/y grid anchor in the grid CRS. The grid
 extends in both directions from the anchor: square cell boundaries pass
-through it, and a hexagonal cell is centred on it. The default is
-the coordinate-wise floor of the bounding-box minimum divided by cell width.}
+through it, and a hexagonal cell is centred on it. By default, divide
+each minimum coordinate by the cell width, round down, then multiply by
+the width. Cells run west to east in rows from south to north.}
 
 \item{grid_crs}{Optional projected CRS for generating grid cells.}
 

@@ -2,7 +2,7 @@
 % Please edit documentation in R/neighbourhoods.R
 \name{buffer_folds}
 \alias{buffer_folds}
-\title{Add dependence buffers around fold assessment observations}
+\title{Leave neighbours of the assessed rows out of training}
 \usage{
 buffer_folds(
   x,

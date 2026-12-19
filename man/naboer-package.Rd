@@ -4,10 +4,10 @@
 \name{naboer-package}
 \alias{naboer}
 \alias{naboer-package}
-\title{Dependence-aware cross-validation neighbourhoods}
+\title{Cross-validation for related observations}
 \description{
-Construct folds with separate assessment and omission membership, inspect
-their dependence structure, and export neighbourhoods for mgcv NCV/QNCV.
+Build cross-validation folds for observations that are close in time,
+space or relatedness. Inspect one fold, then use it with mgcv or rsample.
 See \code{\link[=neighbourhoods]{neighbourhoods()}}, \code{\link[=custom_folds]{custom_folds()}} and \code{\link[=as_nei]{as_nei()}} to get started.
 }
 \seealso{

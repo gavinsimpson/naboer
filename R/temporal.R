@@ -64,8 +64,9 @@ time_span <- function(n, unit = "seconds", type = "elapsed",
 
 #' Describe an asymmetric temporal neighbourhood
 #'
-#' Window boundaries are inclusive. Elapsed windows compare the time difference
-#' to the requested span, allowing for floating-point roundoff at the boundary.
+#' Choose how far to look before and after each observation. The same span
+#' applies in both directions unless you supply `after`. Both boundaries are
+#' included. Elapsed windows allow for rounding when comparing times.
 #'
 #' @param before,after Temporal spans made with [time_span()].
 #' @return A temporal window specification.

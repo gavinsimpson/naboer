@@ -36,22 +36,20 @@ unfolded observations returned by \code{\link[=fold_data]{fold_data()}}.}
 A plain list with \code{a}, \code{ma}, \code{d}, \code{md}, and optional settings.
 }
 \description{
-The result is a plain list of one-based indices, with cumulative endpoints.
-Repeated assessments retain their original weight. Neighbourhood sampling
-preserves the complete structure needed by bam.
-Export requires at least two folds for compatibility with the tested mgcv
-integration. Single native folds remain usable for inspection and rsample.
+Use the result as the \code{nei} argument in \code{mgcv::gam()} or \code{mgcv::bam()}.
+If you score a row in three folds, it contributes to the score three
+times. Export needs at least two folds. To refit a single fold, use
+\code{\link[=analysis_indices]{analysis_indices()}} and \code{\link[=assessment_indices]{assessment_indices()}} or \code{\link[=as_rset]{as_rset()}}.
 }
 \details{
-For compatibility with covariance calculations in affected versions of mgcv,
-designs with one singleton assessment fold per observation are packed in
-observation order. Explicit sample indices are translated from input fold
-numbers to packed fold numbers. On these versions, a sample containing every
-fold is exported without a sampling field.
+Before mgcv 1.9-7, when each row has a fold of its own, export puts
+the folds in observation order for covariance calculations. It updates
+the sample numbers to match and omits \code{sample} if you select all folds.
 
-For nonsingleton omissions, sampling by count requires mgcv 1.9-5 or later
-because 1.9-4 samples packed endpoints instead of fold numbers. With 1.9-4,
-use at least two explicit fold numbers or use all folds.
+With mgcv 1.9-4, supply at least two explicit fold numbers to sample
+when a fold leaves out several rows. From 1.9-5 you can also give the
+number of folds to sample. In both cases \code{bam()} needs the full list of
+neighbours, even though it scores only the folds in the sample.
 
 The adjustment for dependence assumes each observation has a fold of
 its own, neighbours are reciprocal and residual correlation beyond the

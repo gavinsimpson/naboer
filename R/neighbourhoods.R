@@ -1,8 +1,9 @@
-#' Construct focal-observation neighbourhoods
+#' Leave out one observation and its neighbours
 #'
-#' Each observation is assessed once, omitting its dependence neighbourhood.
-#' Multiple windows require explicit union or intersection. Series keys identify
-#' observations; `.by` prevents dependence across independent domains.
+#' Score one observation at a time. Leave it and its neighbours out of the
+#' fit. Use `key` to identify a series. Use `.by` to restrict the search to
+#' rows in the same group. With several windows, use `"intersection"` for
+#' neighbours inside every window or `"union"` for those inside any window.
 #' `neighborhoods()` is the US English spelling of this function.
 #' @param data A data frame, tibble, sf object, tsibble or cubble.
 #' @param spatial A [spatial_window()] specification.
@@ -64,7 +65,7 @@ window_query <- function(ctx, spatial, temporal, phylogenetic, combine, within) 
 #' @export
 neighborhoods <- neighbourhoods
 
-#' Add dependence buffers around fold assessment observations
+#' Leave neighbours of the assessed rows out of training
 #'
 #' Existing omissions are retained. Only assessment observations define buffer
 #' centres; buffers do not recursively expand from other omitted observations.

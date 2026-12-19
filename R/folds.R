@@ -6,10 +6,10 @@
 #' @param data A data frame, tibble, sf object, tsibble or cubble.
 #' @param assessment,omission Lists of observation indices, one vector per fold.
 #'   Omission defaults to assessment.
-#' @param .by Tidy selection of independent domain columns. These constrain
-#'   generated dependence queries and qualify group/block identities. Custom
-#'   indices and existing omissions are retained as supplied; V-fold allocation
-#'   can combine whole blocks from several domains in one fold.
+#' @param .by Select columns that limit searches for neighbours and define
+#'   group names. If two networks both have a station called A, `.by = network`
+#'   treats them as different stations. A fold can still include stations
+#'   from both networks. Custom row numbers are used as supplied.
 #' @param id Select a unique identifier to check the order of observations
 #'   when you reuse the folds. See [fold_data()].
 #' @return A compact `naboer_folds` object.
