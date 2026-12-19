@@ -2,6 +2,8 @@
 
 ## New features
 
+* Forecast summaries from `as_tibble()` include the actual origin and
+  domain of each fold.
 * Supply `id` to check the order of observations when reusing folds.
   `as_nei()` checks only the row count if the model data omit the ID column.
 * Use `check_reciprocity()` to count one-way neighbourhood pairs and see

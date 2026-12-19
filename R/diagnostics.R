@@ -33,7 +33,9 @@ index_frequency <- function(x, n) {
 #' @return A tibble with fold identifiers and analysis/assessment/omission counts.
 #'   `n_buffer` counts all omission-only observations, including unavailable
 #'   future or old observations in forecasting designs, not just spatial or
-#'   temporal dependence buffers.
+#'   temporal dependence buffers. For forecasts, `origin` gives the actual
+#'   training cut-off and `domain` identifies the group by order of first
+#'   appearance in the data.
 #' @exportS3Method tibble::as_tibble
 as_tibble.naboer_folds <- function(x, ..., folds = NULL, membership = FALSE,
                                    .rows = NULL, .name_repair = "check_unique") {
@@ -46,6 +48,10 @@ as_tibble.naboer_folds <- function(x, ..., folds = NULL, membership = FALSE,
     n_omission = oo, n_analysis = x$ctx$n - oo,
     n_buffer = oo - aa, omitted_fraction = oo / x$ctx$n
   )
+  if (identical(x$spec$strategy, "forecast")) {
+    out$origin <- x$spec$origins[selected]
+    out$domain <- x$spec$domains[selected]
+  }
   if (isTRUE(membership)) {
     out$assessment <- assessment_indices(x, selected)
     out$omission <- omission_indices(x, selected)

@@ -132,3 +132,13 @@ test_that("reciprocity checks count actual pairs regardless of fold order", {
   expect_error(check_reciprocity(custom_folds(x, list(1L, 1L, 3L))), "once")
   expect_error(check_reciprocity(custom_folds(x, list(1:2, 3L))), "once")
 })
+
+test_that("forecast labels follow actual cut-offs in each domain", {
+  x <- data.frame(day = as.Date("2024-01-01") + rep(0:5, 2), site = rep(c("z", "a"), each = 6))
+  f <- forecast_folds(x, index = day, origins = x$day[c(4, 1)],
+    horizon = time_span(1, "days"), .by = site)
+  labels <- tibble::as_tibble(f, folds = c(4, 1, 3))
+  expect_identical(labels$origin, x$day[c(4, 1, 1)])
+  expect_equal(labels$domain, c(2, 1, 2))
+  expect_false("origin" %in% names(tibble::as_tibble(loo_folds(x))))
+})

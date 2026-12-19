@@ -29,7 +29,9 @@ FALSE so large designs are not expanded accidentally.}
 A tibble with fold identifiers and analysis/assessment/omission counts.
 \code{n_buffer} counts all omission-only observations, including unavailable
 future or old observations in forecasting designs, not just spatial or
-temporal dependence buffers.
+temporal dependence buffers. For forecasts, \code{origin} gives the actual
+training cut-off and \code{domain} identifies the group by order of first
+appearance in the data.
 }
 \description{
 Inspect folds as a tibble

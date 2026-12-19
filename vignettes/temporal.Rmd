@@ -339,6 +339,8 @@ forecast_rmse <- function(training, assessment) {
 
 Refit the GAM separately for each forecast origin. Each row of the result
 summarises forecast errors, in degrees Fahrenheit, over the following year.
+Use the dates in the folds to label the scores. The function sorts supplied
+origins and skips empty windows when it generates a schedule.
 
 ```{r nottingham-scores}
 rmse <- vapply(seq_along(training_rows), function(i) {
@@ -347,7 +349,9 @@ rmse <- vapply(seq_along(training_rows), function(i) {
     nottingham[assessment_rows[[i]], ]
   )
 }, numeric(1))
-tibble(origin = cutoffs, rmse_f = rmse)
+scores <- as_tibble(nottingham_folds)[c("fold", "domain", "origin")]
+scores$rmse_f <- rmse
+scores
 ```
 
 When forecasting with other predictors, use only information available at the
