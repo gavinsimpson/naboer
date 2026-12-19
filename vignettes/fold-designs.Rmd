@@ -1,8 +1,6 @@
 ---
 title: "Cross-validation fold designs"
-output:
-  rmarkdown::html_vignette:
-    code_folding: hide
+output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Cross-validation fold designs}
   %\VignetteEngine{knitr::rmarkdown}
@@ -14,8 +12,6 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
   fig.width = 7, fig.height = 3.4, fig.retina = 2, out.width = "100%"
 )
 
-library("naboer")
-library("tibble")
 
 have_ggplot <- requireNamespace("ggplot2", quietly = TRUE) &&
   requireNamespace("dplyr", quietly = TRUE)
@@ -66,19 +62,21 @@ fold_scales <- function() {
 }
 ```
 
-Every fold defines which observations are used to fit the model and whose
-predictions are scored. The **analysis** rows are used for fitting. The
-**assessment** rows are used for scoring. The **omission** set contains all the
-rows left out of fitting, including the assessment rows and any extra exclusions.
-In the figures, grey circles mark analysis rows, blue squares mark assessment
-rows and orange diamonds mark the extra exclusions. Each panel shows membership
-for the labelled fold or design.
+Grey circles mark the observations we use to fit the model (**analysis**).
+We score predictions for the blue squares (**assessment**). Orange diamonds
+mark rows we leave out of the fit without scoring them. The squares and
+diamonds together show all the rows we leave out (**omission**).
 
-The spatial and spatiotemporal examples use `sf`. The tree example uses `ape`.
+```{r schematic-packages}
+library("naboer")
+library("tibble")
+```
+
+The spatial examples also use `sf` and `units`. The tree example uses `ape`.
 
 ```{r schematic-dependencies, echo=FALSE, results='asis'}
 if (!have_ggplot) {
-  cat("Install ggplot2 to draw the figures in this vignette.\n")
+  cat("Install ggplot2 and dplyr to draw the figures in this vignette.\n")
 }
 ```
 
@@ -111,10 +109,13 @@ fold_points(folds, observations, 1:2, c("Fold 1", "Fold 2")) |>
 row numbers in `observations`. The numbers on the horizontal axis are
 **positions in the packed vectors**. `ma` and `md` give the last position for
 each fold in `a` and `d`, respectively. Each fold starts one position after the
-previous endpoint, with the first fold starting at position 1.
+previous endpoint, with the first fold starting at position 1. Here `ma` is
+`c(3, 7)`, so the first fold uses positions 1 to 3 in `a` and the second
+uses positions 4 to 7.
 
 ```{r nei-schematic-export}
 nei <- as_nei(folds)
+nei[c("a", "ma", "d", "md")]
 ```
 
 ```{r nei-packing-schematic, eval=have_ggplot, echo=FALSE, fig.height=3.1, fig.alt="An omission strip a contains rows 2, 3, 4 for fold 1 and rows 3, 4, 5, 6 for fold 2. Its cumulative endpoints ma are 3 and 7. An assessment strip d contains row 3 for fold 1 and rows 4 and 5 for fold 2. Its cumulative endpoints md are 1 and 3."}
@@ -179,11 +180,13 @@ Both designs score every observation once across the full set of folds.
 observations to V folds and holds out one fold at a time. In this example the
 random design has three folds, each with four observations.
 
-```{r schematic-basic, eval=have_ggplot, fig.width=7, fig.height=2.2, fig.alt="Two rows of twelve observations. Leave-one-out assesses only observation 5. Random three-fold assesses four observations scattered along the row. All remaining observations are used for fitting."}
+```{r schematic-basic}
 times <- tibble(day = 1:12, date = as.Date("2024-01-01") + day - 1L)
 loo <- loo_folds(times)
 random <- vfold_folds(times, v = 3, seed = 2026)
+```
 
+```{r schematic-basic-plot, echo=FALSE, eval=have_ggplot, fig.width=7, fig.height=2.2, fig.alt="Two rows of twelve observations. Leave-one-out assesses only observation 5. Random three-fold assesses four observations scattered along the row. All remaining observations are used for fitting."}
 plot_fold_rows <- function(points, x_label) {
   ggplot(points, aes(x = observation, y = panel)) +
     geom_line(aes(group = panel), colour = "grey85", linewidth = 0.4) +
@@ -208,12 +211,14 @@ Both examples leave out days 4 to 6 and use observations on either side for
 fitting. The neighbourhood has a one-day radius and scores only the focal day,
 day 5. The three-day temporal block scores all three held-out days.
 
-```{r schematic-temporal, eval=have_ggplot, fig.width=7, fig.height=2.2, fig.alt="Two timelines both leave out days 4 to 6. The neighbourhood assesses day 5 and omits days 4 and 6 without assessing them. The block assesses all three days. Earlier and later days are used for fitting in both timelines."}
+```{r schematic-temporal}
 time_neighbours <- neighbourhoods(times,
   index = date, temporal = temporal_window(time_span(1, "days"))
 )
 time_blocks <- temporal_folds(times, index = date, size = time_span(3, "days"))
+```
 
+```{r schematic-temporal-plot, echo=FALSE, eval=have_ggplot, fig.width=7, fig.height=2.2, fig.alt="Two timelines both leave out days 4 to 6. The neighbourhood assesses day 5 and omits days 4 and 6 without assessing them. The block assesses all three days. Earlier and later days are used for fitting in both timelines."}
 time_points <- dplyr::bind_rows(
   fold_points(time_neighbours, times, 5L, "Focal neighbourhood"),
   fold_points(time_blocks, times, 2L, "Contiguous block")
@@ -229,7 +234,7 @@ day 7 as a gap and score forecasts for days 8 and 9, the two-day horizon.
 Days 10 to 12 are beyond that horizon and unavailable for fitting at this
 origin. Moving the origin forward also moves the gap and horizon.
 
-```{r schematic-forecast, eval=have_ggplot, fig.width=7, fig.height=2.4, fig.alt="Both forecast folds have their origin on day 6, omit day 7 as a gap, assess days 8 and 9, and omit days 10 to 12 beyond the horizon. The expanding window fits days 1 to 6. The sliding window fits days 4 to 6 and omits days 1 to 3."}
+```{r schematic-forecast}
 origins <- times$date[c(6, 8)]
 gap <- time_span(1, "days")
 horizon <- time_span(2, "days")
@@ -240,7 +245,9 @@ sliding <- forecast_folds(times,
   index = date, origins = origins, gap = gap, horizon = horizon,
   window = "sliding", lookback = time_span(3, "days")
 )
+```
 
+```{r schematic-forecast-plot, echo=FALSE, eval=have_ggplot, fig.width=7, fig.height=2.4, fig.alt="Both forecast folds have their origin on day 6, omit day 7 as a gap, assess days 8 and 9, and omit days 10 to 12 beyond the horizon. The expanding window fits days 1 to 6. The sliding window fits days 4 to 6 and omits days 1 to 3."}
 forecast_points <- dplyr::bind_rows(
   fold_points(expanding, times, 1L, "Expanding window"),
   fold_points(sliding, times, 1L, "Sliding window")
@@ -279,7 +286,7 @@ spatial_buffer <- buffer_folds(spatial_blocks, sites, spatial = site_window)
 spatial_focal <- neighbourhoods(sites, spatial = site_window)
 ```
 
-```{r schematic-spatial-plot, eval=have_sf, fig.width=8, fig.height=3.4, fig.alt="Three maps of the same sites. A square block fold scores three sites in its lower left cell. Buffering the block adds omitted sites across its boundaries. The focal neighbourhood scores one site and omits only its nearby sites."}
+```{r schematic-spatial-plot, echo=FALSE, eval=have_sf, fig.width=8, fig.height=3.4, fig.alt="Three maps of the same sites. A square block fold scores three sites in its lower left cell. Buffering the block adds omitted sites across its boundaries. The focal neighbourhood scores one site and omits only its nearby sites."}
 spatial_panels <- c("Spatial block", "Buffered spatial block", "Focal spatial window")
 spatial_points <- dplyr::bind_rows(
   fold_points(spatial_blocks, sites, 1L, spatial_panels[1]),
@@ -362,7 +369,7 @@ near_in_either <- neighbourhoods(station_days,
 )
 ```
 
-```{r schematic-joint-plot, eval=have_sf, fig.width=7.5, fig.height=3.4, fig.alt="Two station-by-day grids. Both score station B on day five. In the intersection panel, omissions fall in the overlap of the near-station and near-date bands. In the union panel, omissions extend across both bands."}
+```{r schematic-joint-plot, echo=FALSE, eval=have_sf, fig.width=7.5, fig.height=3.4, fig.alt="Two station-by-day grids. Both score station B on day five. In the intersection panel, omissions fall in the overlap of the near-station and near-date bands. In the union panel, omissions extend across both bands."}
 window_panels <- c("Intersection", "Union")
 window_points <- dplyr::bind_rows(
   fold_points(near_in_both, station_days, focal_row, window_panels[1]),
@@ -405,27 +412,26 @@ design holds out a time block across all stations. Each panel shows the fold
 that includes station B on day 5.
 
 ```{r schematic-crossed-designs, eval=have_sf}
-block_modes <- c(
-  crossed = "Crossed space and time",
-  space = "Space only",
-  time = "Time only"
-)
-block_points <- dplyr::bind_rows(lapply(names(block_modes), function(mode) {
-  design <- spatiotemporal_folds(station_days,
+block_designs <- lapply(c("crossed", "space", "time"), function(mode) {
+  spatiotemporal_folds(station_days,
     spatial_size = units::set_units(block_width, "m"),
     temporal_size = time_span(3, "days"),
     spatial_origin = c(0, 0), temporal_origin = 0,
     mode = mode, key = station, index = time
   )
+})
+```
+
+```{r schematic-crossed-plot, echo=FALSE, eval=have_sf, fig.width=8, fig.height=3.4, fig.alt="Three station-by-day grids. Crossed blocks hold out stations A to C on days four to six. Space-only blocks hold out those stations on every day. Time-only blocks hold out those days at all stations."}
+block_modes <- c(crossed = "Crossed space and time", space = "Space only", time = "Time only")
+block_points <- dplyr::bind_rows(lapply(seq_along(block_designs), function(i) {
+  design <- block_designs[[i]]
   has_focal_row <- vapply(assessment_indices(design), function(rows) {
     focal_row %in% rows
   }, logical(1))
-  fold_points(design, station_days, which(has_focal_row), block_modes[[mode]])
+  fold_points(design, station_days, which(has_focal_row), block_modes[i])
 }))
 block_points$panel <- factor(block_points$panel, levels = block_modes)
-```
-
-```{r schematic-crossed-plot, eval=have_sf, fig.width=8, fig.height=3.4, fig.alt="Three station-by-day grids. Crossed blocks hold out stations A to C on days four to six. Space-only blocks hold out those stations on every day. Time-only blocks hold out those days at all stations."}
 space_boundaries <- tibble(
   panel = factor(block_modes[c("crossed", "space")], levels = block_modes),
   boundary = block_width
@@ -460,13 +466,15 @@ Use `group_folds()` to score every observation from one site together. For
 nested groups, select all the columns that identify a group. Supply `v` to
 allocate whole groups to a smaller number of folds.
 
-```{r schematic-groups, eval=have_ggplot, fig.width=7, fig.height=3, fig.alt="Two folds shown as sets of four visits to each of three sites. The first fold assesses all visits to site A and the second assesses all visits to site B. Each fold fits on visits to the other two sites."}
+```{r schematic-groups}
 visits <- tibble(
   site = rep(c("A", "B", "C"), each = 4),
   visit = rep(1:4, times = 3)
 )
 site_folds <- group_folds(visits, group = site)
+```
 
+```{r schematic-groups-plot, echo=FALSE, eval=have_ggplot, fig.width=7, fig.height=3, fig.alt="Two folds shown as sets of four visits to each of three sites. The first fold assesses all visits to site A and the second assesses all visits to site B. Each fold fits on visits to the other two sites."}
 fold_points(site_folds, visits, 1:2, c("Hold out site A", "Hold out site B")) |>
   ggplot(aes(visit, site)) +
   geom_line(aes(group = site), colour = "grey82") +
@@ -484,7 +492,7 @@ fold_points(site_folds, visits, 1:2, c("Hold out site A", "Hold out site B")) |>
 k-means. Each cluster becomes a holdout. Use `strata` to hold out existing
 environmental categories such as habitat types.
 
-```{r schematic-environments, eval=have_ggplot, fig.width=7, fig.height=3.5, fig.alt="Temperature and moisture scatterplots with three separated clusters. One fold assesses all four observations in the cool, wet cluster. Another assesses the four warmest observations. Each fold fits on the remaining two clusters."}
+```{r schematic-environments}
 climate <- tibble(
   temperature = c(10, 11, 12, 10.5, 15, 16, 17, 16.5, 22, 23, 25, 24),
   moisture = c(72, 77, 70, 65, 35, 43, 38, 31, 49, 57, 53, 45)
@@ -492,6 +500,9 @@ climate <- tibble(
 climate_folds <- environmental_folds(
   climate, predictors = c(temperature, moisture), v = 3, seed = 22
 )
+```
+
+```{r schematic-environments-plot, echo=FALSE, eval=have_ggplot, fig.width=7, fig.height=3.5, fig.alt="Temperature and moisture scatterplots with three separated clusters. One fold assesses all four observations in the cool, wet cluster. Another assesses the four warmest observations. Each fold fits on the remaining two clusters."}
 climate_groups <- assessment_indices(climate_folds)
 cluster_temperature <- vapply(climate_groups, function(rows) {
   mean(climate$temperature[rows])
@@ -521,7 +532,7 @@ neighbourhood scores one observation and excludes other observations within
 the specified branch-length distance. Here oak and beech are two units
 apart. Both are omitted from the fold fit in each panel.
 
-```{r schematic-phylogeny, eval=have_ape, fig.width=7, fig.height=3.4, fig.alt="Two copies of a tree with oak and beech on one branch and pine and fir on the other. The clade fold assesses oak and beech. The focal fold assesses oak and omits beech without scoring it. Both folds fit on pine and fir."}
+```{r schematic-phylogeny, eval=have_ape}
 tree <- ape::read.tree(text = "((oak:1,beech:1):2,(pine:1,fir:1):2);")
 taxa <- tibble(taxon = tree$tip.label, tip_y = 4:1)
 clade_folds <- phylogenetic_folds(
@@ -530,7 +541,9 @@ clade_folds <- phylogenetic_folds(
 near_taxon <- neighbourhoods(
   taxa, phylogenetic = phylogenetic_window(tree, taxon, radius = 2)
 )
+```
 
+```{r schematic-phylogeny-plot, echo=FALSE, eval=have_ape, fig.width=7, fig.height=3.4, fig.alt="Two copies of a tree with oak and beech on one branch and pine and fir on the other. The clade fold assesses oak and beech. The focal fold assesses oak and omits beech without scoring it. Both folds fit on pine and fir."}
 tip_panels <- c("Clade holdout", "Focal oak neighbourhood")
 tips <- rbind(
   fold_points(clade_folds, taxa, 1, tip_panels[1]),
