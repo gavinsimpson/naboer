@@ -235,16 +235,18 @@ observation of each series and take no `origin` argument.
 
 ## Assess forecasts using information available at the time
 
-A forecasting fold has a cut-off called the *origin*. Here the model can use
-records through the origin. The gap is the period after the origin when no
-predictions are scored. The horizon is the period immediately after the gap
-when predictions are scored. Later records, including those beyond the
-horizon, are left out of training.
+We have readings up to 4 January. We skip 5 January and score predictions
+for 6 and 7 January. The last day we can use for training is the *origin*.
+The skipped day is the *gap*. The next two days are the *horizon*.
 
-Generate the first origin three elapsed days after the first observation.
-Move the origin forward by two days at a time, the default step when the
-horizon is two days. With multiple series in one domain, time-based forecasts
-use a shared origin so neither site's future records enter the fit.
+We want to make forecasts for both sites on the same day. Keep the sites
+in one domain so neither can supply later observations. Setting `.by = site`
+would leave later readings from the other site in the training data.
+
+Starting on 1 January, three elapsed days takes us to 4 January. A count of
+three daily readings would stop on 3 January and requires a single series
+per domain. Move the origin forward two days at a time, the default step
+for this horizon.
 
 ```{r make-forecast-folds}
 forecast <- forecast_folds(x,
@@ -291,6 +293,19 @@ Setting `.by = site` gives each site its own forecast schedule and leaves record
 from other sites available for fitting, including their later records. If the
 same cut-off should apply to both sites, keep them in one domain
 as above.
+
+Compare the latest training date in the first fold of each design. Use
+separate schedules only if you would really have those later observations
+when making a prediction.
+
+```{r last-training-date}
+separate <- forecast_folds(x, index = date, key = site, .by = site,
+  initial = time_span(3, "days"), gap = time_span(1, "days"),
+  horizon = time_span(2, "days")
+)
+last_training_date <- function(f) max(x$date[analysis_indices(f, 1)[[1]]])
+c(shared = last_training_date(forecast), separate = last_training_date(separate))
+```
 
 ### Refit models at forecast origins
 

@@ -45,19 +45,15 @@ least one assessment and one training observation in each domain.}
 \item{index, key, .by, id}{Columns identifying time, series, independent domains,
 and unique observations. Use unquoted column names or tidy selections.}
 
-\item{within}{Choose \code{"key"} or \code{"domain"} for multiple series. Count spans
-require \code{"key"} and count rows in stable time order.}
+\item{within}{Use \code{"domain"} for a shared cut-off across related series.
+Counting observations or using \code{"key"} requires one series per domain.}
 }
 \value{
 A \code{naboer_folds} object. Generated empty assessment windows are skipped.
 }
 \description{
-Assessment observations are strictly after the origin and gap and no later
-than the horizon endpoint. Every future observation, including observations
-beyond the horizon, is omitted. Sliding windows also omit old observations.
-Other independent domains remain available for fitting.
-Forecasts across several series in the same domain must use time spans and
-\code{within = "domain"}, so that every series shares the cutoff. Count forecasts
-require one series per independent domain; \code{within = "key"} is rejected when
-it would leave another series' future observations available in that domain.
+The origin is the last time the model can use for training in this group.
+Skip the gap, then score observations up to and including the end of the
+horizon. Other groups can still supply later observations. Use a shared
+origin for series you need to forecast at the same time.
 }

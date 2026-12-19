@@ -446,16 +446,14 @@ forecast_boundary <- function(bound, values, span) {
 
 #' Construct rolling-origin forecasting folds
 #'
-#' Assessment observations are strictly after the origin and gap and no later
-#' than the horizon endpoint. Every future observation, including observations
-#' beyond the horizon, is omitted. Sliding windows also omit old observations.
-#' Other independent domains remain available for fitting.
-#' Forecasts across several series in the same domain must use time spans and
-#' `within = "domain"`, so that every series shares the cutoff. Count forecasts
-#' require one series per independent domain; `within = "key"` is rejected when
-#' it would leave another series' future observations available in that domain.
+#' The origin is the last time the model can use for training in this group.
+#' Skip the gap, then score observations up to and including the end of the
+#' horizon. Other groups can still supply later observations. Use a shared
+#' origin for series you need to forecast at the same time.
 #'
 #' @inheritParams temporal_folds
+#' @param within Use `"domain"` for a shared cut-off across related series.
+#'   Counting observations or using `"key"` requires one series per domain.
 #' @param initial Initial training span, measured from the first observation.
 #'   Required unless `origins` is supplied.
 #' @param horizon Positive span assessed after each gap.
