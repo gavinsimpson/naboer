@@ -200,3 +200,23 @@ test_that("stale resample metadata and invalid recovered identifiers are rejecte
   for (i in seq_along(resamples$splits)) resamples$splits[[i]]$data$id[[2]] <- 1L
   expect_error(from_rset(resamples), "uniquely identify", class = "naboer_error_alignment")
 })
+
+test_that("forecast splits retain the gap across nested and long station records", {
+  skip_if_not_installed("cubble")
+  skip_if_not_installed("rsample")
+  skip_if_not_installed("sf")
+  cube <- cubble::climate_mel
+  dates <- cube$ts[[1L]]$date
+  for (data in list(cube, cubble::face_temporal(cube))) {
+    forecasts <- forecast_folds(data, origins = dates[c(3, 5)],
+      gap = time_span(1, "days"), horizon = time_span(2, "days"),
+      within = "domain"
+    )
+    observations <- fold_data(forecasts, data)
+    splits <- as_rset(forecasts, data)
+    split <- splits$splits[[1]]
+    expect_identical(rsample::analysis(split)$date, observations$date[observations$date <= dates[3]])
+    expect_identical(rsample::assessment(split)$date, rep(dates[5:6], nrow(cube)))
+    expect_identical(omission_indices(from_rset(splits)), omission_indices(forecasts))
+  }
+})
