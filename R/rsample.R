@@ -123,7 +123,7 @@ from_rset <- function(x, id = NULL, key = NULL, index = NULL, .by = NULL) {
   out <- new_folds(ctx, list_index(assessment), list_index(omission),
     spec = list(strategy = "rsample")
   )
-  id_cols <- setdiff(names(x), "splits")
+  id_cols <- intersect(c("id", "id2"), names(x))
   if (length(id_cols)) {
     out$labels <- make.unique(do.call(paste, c(as.list(x[id_cols]), sep = "/")))
   }

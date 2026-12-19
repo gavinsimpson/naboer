@@ -34,6 +34,8 @@
 
 ## Bug fixes
 
+* Keep resample labels when adding buffers. Build labels from the split
+  identifiers alone, even when a resample includes scores or predictions.
 * Report a scaling error if an extreme predictor would silently disappear
   from environmental clustering.
 * Reject geocentric coordinates for two-dimensional spatial calculations.

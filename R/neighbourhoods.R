@@ -95,5 +95,7 @@ buffer_folds <- function(x, data, spatial = NULL, temporal = NULL, phylogenetic 
     spec$blocks <- as.integer(vctrs::vec_group_id(spec$blocks))
   }
   spec$buffer <- list(spatial = spatial, temporal = temporal, combine = combine)
-  new_folds(ctx, x$assessment, sets, spec)
+  out <- new_folds(ctx, x$assessment, sets, spec)
+  out$labels <- x$labels
+  out
 }

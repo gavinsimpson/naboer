@@ -31,8 +31,14 @@ test_that("ordinary V-fold and Monte Carlo resamples import faithfully", {
     )
   }
   repeated <- rsample::vfold_cv(x, v = 3, repeats = 2)
+  repeated$.metrics <- seq_len(nrow(repeated))
+  repeated$.predictions <- as.list(repeated$.metrics)
   imported <- from_rset(repeated)
-  expect_length(unique(imported$labels), 6L)
+  labels <- paste(repeated$id, repeated$id2, sep = "/")
+  expect_identical(imported$labels, labels)
+  buffered <- buffer_folds(imported, x, temporal = temporal_window(time_span(0)), index = y)
+  expect_identical(buffered$labels, labels)
+  expect_identical(as_rset(buffered, x)$id, labels)
 })
 
 test_that("unrepresentable and invalid resamples are rejected", {
