@@ -647,3 +647,13 @@ test_that("elapsed schedules skip empty time and preserve overlapping horizons",
   expect_equal(g$spec$origins, times[lengths(sets) > 0L])
   expect_identical(assessment_indices(g), sets[lengths(sets) > 0L])
 })
+
+test_that("calendar batches preserve dates across batch and domain boundaries", {
+  x <- data.frame(day = rep(as.Date("2010-01-01") + 0:1030, each = 2), site = 1:2)
+  day <- time_span(1, "days", "calendar")
+  f <- forecast_folds(x, index = day, initial = day, horizon = day, .by = site)
+  labels <- tibble::as_tibble(f)
+  expect_identical(labels$origin, rep(as.Date("2010-01-01") + 1:1029, 2))
+  expect_equal(labels$domain, rep(1:2, each = 1029))
+  expect_identical(assessment_indices(f, c(1024, 1025, 1030)), list(2051L, 2053L, 6L))
+})

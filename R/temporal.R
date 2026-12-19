@@ -418,16 +418,81 @@ temporal_local_date <- function(x) {
   as.Date(x, tz = if (is.null(zone)) "" else zone)
 }
 
-# For a generated schedule, a clock time on a date past the data need
-# never be resolved. In particular it may fall in a DST gap.
+# Avoid resolving a nonexistent local clock time beyond the last date.
 forecast_shift <- function(x, span, last, multiplier = 1) {
-  if (is.null(x)) return(NULL)
-  if (span$type == "calendar" && span$n > 0 && inherits(x, "POSIXt") &&
-    !span$nonexistent %in% c("roll-backward", "shift-backward")) {
-    day <- temporal_shift(temporal_local_date(x), span, multiplier)
-    if (day > temporal_local_date(last)) return(NULL)
+  if (span$type == "elapsed") return(temporal_shift(x, span, multiplier))
+  args <- vctrs::vec_recycle_common(x = x, multiplier = multiplier)
+  x <- args$x
+  k <- args$multiplier
+  if (inherits(x, "POSIXt") && !span$nonexistent %in% c("roll-backward", "shift-backward")) {
+    day <- temporal_shift(temporal_local_date(x), span, k)
+    x[day > temporal_local_date(last)] <- NA
   }
-  temporal_shift(x, span, multiplier)
+  keep <- !is.na(x)
+  if (any(keep)) x[keep] <- temporal_shift(x[keep], span, k[keep])
+  x
+}
+
+# Shift months and years from the original anchor to avoid month-end drift.
+calendar_forecast_origins <- function(x, values, initial, step, gap, horizon) {
+  last <- tail(x, 1)
+  first <- forecast_shift(x[1L], initial, last)
+  if (is.na(first) || first >= last) return(x[FALSE])
+  scale <- function(unit) switch(unit, years = 12, weeks = 7, 1)
+  period <- function(unit) if (unit %in% c("months", "years")) "months" else "days"
+  anchor <- first
+  offset <- 0
+  stride <- 1
+  if (step$type == "calendar") {
+    stride <- step$n * scale(step$unit)
+    step$unit <- period(step$unit)
+    step$n <- 1
+    if (initial$type == "calendar" && period(initial$unit) == step$unit) {
+      anchor <- x[1L]
+      offset <- initial$n * scale(initial$unit)
+    }
+    # Count whole calendar periods, leaving one step for backward DST rolls.
+    dates <- temporal_local_date(c(anchor, last))
+    delta <- if (step$unit == "months") {
+      parts <- as.POSIXlt(dates)
+      diff(12 * parts$year + parts$mon)
+    } else as.numeric(diff(dates))
+    max_step <- floor((delta - offset) / stride) + 1
+  } else {
+    max_step <- ceiling((tail(values, 1) - temporal_numeric(first)) / temporal_seconds(step))
+  }
+  if (max_step > .Machine$integer.max) abort_naboer("Too many forecast origins.")
+  batches <- list()
+  previous <- -Inf
+  for (start in seq.int(0, max(0, max_step), by = 1024)) {
+    k <- seq.int(start, min(start + 1023, max_step))
+    candidate <- rep(first, length(k))
+    later <- k > 0
+    if (any(later)) {
+      candidate[later] <- forecast_shift(anchor, step, last, offset + k[later] * stride)
+    }
+    candidate <- candidate[!is.na(candidate) & candidate < last]
+    if (!length(candidate)) break
+    if (step$type == "elapsed") {
+      adjusted <- forecast_boundary(temporal_numeric(candidate), values, step)
+      if (start == 0 && initial$type == "calendar") adjusted[1] <- temporal_numeric(first)
+      matched <- match(adjusted, values)
+      hit <- !is.na(matched)
+      candidate[hit] <- x[matched[hit]]
+    }
+    times <- temporal_numeric(candidate)
+    if (any(diff(c(previous, times)) <= 0)) {
+      abort_naboer("The forecast `step` does not advance to a distinct instant.", "time")
+    }
+    previous <- tail(times, 1L)
+    # A later month-end can fit even when an earlier horizon overruns.
+    gap_end <- forecast_shift(candidate, gap, last)
+    end <- temporal_numeric(forecast_shift(gap_end, horizon, last))
+    keep <- !is.na(end)
+    keep[keep] <- forecast_boundary(end[keep], values, horizon) <= tail(values, 1L)
+    if (any(keep)) batches[[length(batches) + 1L]] <- candidate[keep]
+  }
+  if (length(batches)) do.call(c, batches) else x[FALSE]
 }
 
 # Match a calculated boundary to a nearby observation only within roundoff.
@@ -564,9 +629,7 @@ forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
     origins <- sort(origins)
   }
   ord <- order(domains, x, seq_len(ctx$n))
-  astart <- aend <- tstart <- tend <- dstart <- dend <- integer()
-  origin_values <- list()
-  fold_domains <- integer()
+  schedules <- list()
   for (positions in split(seq_along(ord), domains[ord])) {
     rows <- ord[positions]
     xx <- x[rows]
@@ -592,75 +655,9 @@ forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
       } else if (all(vapply(list(initial, step, gap, horizon), function(s) s$type == "elapsed", logical(1)))) {
         origin <- elapsed_forecast_origins(xx, values, initial, step, gap, horizon)
       } else {
-        last <- xx[n]
-        first <- forecast_shift(xx[1L], initial, last)
-        if (is.null(first) || temporal_numeric(first) >= values[n]) next
-        # Shift directly from an anchor. Equivalent calendar units share an
-        # anchor (years/months; weeks/days), avoiding month-end drift.
-        out <- list()
-        k <- 0L
-        previous <- -Inf
-        repeat {
-          month_units <- c("months", "years")
-          day_units <- c("days", "weeks")
-          if (k == 0L) {
-            candidate <- first
-          } else if (initial$type == "elapsed" && step$type == "elapsed") {
-            distance <- temporal_seconds(initial) + k * temporal_seconds(step)
-            candidate <- temporal_add_seconds(xx[1L], distance)
-          } else if (initial$type == "calendar" && step$type == "calendar" &&
-            ((initial$unit %in% month_units && step$unit %in% month_units) ||
-              (initial$unit %in% day_units && step$unit %in% day_units))) {
-            distance <- step
-            distance$unit <- if (step$unit %in% month_units) "months" else "days"
-            multiplier_for <- function(unit) {
-              switch(unit,
-                years = 12,
-                weeks = 7,
-                1
-              )
-            }
-            distance$n <- initial$n * multiplier_for(initial$unit) +
-              k * step$n * multiplier_for(step$unit)
-            candidate <- forecast_shift(xx[1L], distance, last)
-          } else {
-            candidate <- forecast_shift(first, step, last, k)
-          }
-          if (is.null(candidate)) break
-          candidate_numeric <- temporal_numeric(candidate)
-          if (candidate_numeric >= values[n]) break
-          if (candidate_numeric <= previous) {
-            abort_naboer(paste0(
-              "The forecast `step` does not advance to a distinct instant. ",
-              "Increase its width or supply explicit distinct `origins`."
-            ), "time")
-          }
-          previous <- candidate_numeric
-          gap_end <- forecast_shift(candidate, gap, last)
-          endpoint <- forecast_shift(gap_end, horizon, last)
-          # Month-end clamping can move the next endpoint earlier. Only
-          # wholly elapsed gaps and horizons guarantee increasing endpoints.
-          end <- if (is.null(endpoint)) Inf else temporal_numeric(endpoint)
-          if (end <= values[n] || forecast_boundary(end, values, horizon) <= values[n]) {
-            out[[length(out) + 1L]] <- candidate
-          } else if (gap$type == "elapsed" && horizon$type == "elapsed") {
-            break
-          }
-          k <- k + 1L
-          if (k > .Machine$integer.max - 1L) abort_naboer("Too many forecast origins.")
-        }
-        origin <- if (length(out)) do.call(c, out) else xx[FALSE]
-        if (step$type == "elapsed" && length(origin)) {
-          adjusted <- forecast_boundary(temporal_numeric(origin), values, step)
-          # Protect the calendar anchor only if its own horizon fitted.
-          if (initial$type != "elapsed" && origin[1L] == first) {
-            adjusted[1L] <- temporal_numeric(first)
-          }
-          matched <- match(adjusted, values)
-          hit <- !is.na(matched)
-          origin[hit] <- xx[matched[hit]]
-        }
+        origin <- calendar_forecast_origins(xx, values, initial, step, gap, horizon)
       }
+      if (!length(origin)) next
       gap_end <- temporal_shift(origin, gap)
       lower <- findInterval(forecast_boundary(temporal_numeric(gap_end), values, gap), values)
       end <- temporal_numeric(temporal_shift(gap_end, horizon))
@@ -679,22 +676,22 @@ forecast_folds <- function(data, initial = NULL, horizon, step = horizon,
     }
     if (!any(valid)) next
     offset <- positions[1L] - 1L
-    astart <- c(astart, offset + lower[valid] + 1L)
-    aend <- c(aend, offset + upper[valid])
-    tstart <- c(tstart, offset + train_lo[valid])
-    tend <- c(tend, offset + train_hi[valid])
-    dstart <- c(dstart, rep.int(positions[1L], sum(valid)))
-    dend <- c(dend, rep.int(positions[length(positions)], sum(valid)))
-    origin_values[[length(origin_values) + 1L]] <- origin[valid]
-    fold_domains <- c(fold_domains, rep.int(domains[rows[1L]], sum(valid)))
+    schedules[[length(schedules) + 1L]] <- list(
+      astart = offset + lower[valid] + 1L, aend = offset + upper[valid],
+      tstart = offset + train_lo[valid], tend = offset + train_hi[valid],
+      dstart = rep.int(positions[1L], sum(valid)),
+      dend = rep.int(tail(positions, 1L), sum(valid)),
+      domain = rep.int(domains[rows[1L]], sum(valid)), origin = origin[valid]
+    )
   }
-  if (!length(astart)) abort_naboer("No forecast folds have nonempty training and assessment sets; reduce `initial`, `gap`, or `horizon`.")
-  new_folds(ctx, range_index(astart, aend, order = ord),
-    temporal_complement_index(tstart, tend, dstart, dend, ord),
+  if (!length(schedules)) abort_naboer("No forecast folds have nonempty training and assessment sets; reduce `initial`, `gap`, or `horizon`.")
+  collect <- function(field) do.call(c, lapply(schedules, `[[`, field))
+  new_folds(ctx, range_index(collect("astart"), collect("aend"), order = ord),
+    temporal_complement_index(collect("tstart"), collect("tend"), collect("dstart"), collect("dend"), ord),
     spec = list(
       strategy = "forecast", window = window, initial = initial,
       horizon = horizon, gap = gap, step = step, lookback = lookback,
-      origins = do.call(c, origin_values), domains = fold_domains,
+      origins = collect("origin"), domains = collect("domain"),
       within = within
     )
   )
