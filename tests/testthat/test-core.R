@@ -290,3 +290,13 @@ test_that("explicit jackknife requires complete focal assessment on affected mgc
   expect_identical(as_nei(block, jackknife = TRUE), packed)
   expect_invisible(validate_nei(packed, 5L))
 })
+
+test_that("group balance breaks ties only and random allocation can vary", {
+  x <- data.frame(site = rep(1:6, 1:6))
+  split_groups <- function(seed, balance) {
+    assessment_indices(group_folds(x, site, v = 3, balance = balance, seed = seed))
+  }
+  expect_length(unique(lapply(1:10, split_groups, balance = TRUE)), 1L)
+  expect_gt(length(unique(lapply(1:10, split_groups, balance = FALSE))), 1L)
+  expect_identical(split_groups(2, FALSE), split_groups(2, FALSE))
+})

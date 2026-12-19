@@ -7,7 +7,9 @@
 #' @param data An observation data frame.
 #' @param group Columns defining whole groups, using tidy selection.
 #' @param v Number of folds. `NULL` leaves each group out in turn.
-#' @param balance Balance observation counts when allocating groups to folds.
+#' @param balance With `TRUE`, allocate larger groups first to the fold with
+#'   the fewest observations so far. The seed only breaks ties in group size.
+#'   With `FALSE`, shuffle the groups and balance their number instead.
 #' @param seed Optional local random seed.
 #' @param .by Columns defining independent domains.
 #' @param id Optional unique observation identifier column.

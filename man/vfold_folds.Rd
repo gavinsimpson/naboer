@@ -21,7 +21,9 @@ vfold_folds(
 
 \item{group}{Optional tidy selection of columns kept together during allocation.}
 
-\item{balance}{Balance observation counts rather than group counts.}
+\item{balance}{With \code{TRUE}, allocate larger groups first to the fold with
+the fewest observations so far. The seed only breaks ties in group size.
+With \code{FALSE}, shuffle the groups and balance their number instead.}
 
 \item{seed}{Optional local random seed; does not change the caller's RNG state.}
 

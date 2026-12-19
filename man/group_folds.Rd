@@ -21,7 +21,9 @@ group_folds(
 
 \item{v}{Number of folds. \code{NULL} leaves each group out in turn.}
 
-\item{balance}{Balance observation counts when allocating groups to folds.}
+\item{balance}{With \code{TRUE}, allocate larger groups first to the fold with
+the fewest observations so far. The seed only breaks ties in group size.
+With \code{FALSE}, shuffle the groups and balance their number instead.}
 
 \item{seed}{Optional local random seed.}
 

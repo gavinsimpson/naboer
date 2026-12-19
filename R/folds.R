@@ -104,7 +104,7 @@ loo_folds <- function(data, .by = NULL, id = NULL) {
 #' @inheritParams custom_folds
 #' @param v Number of folds, at least two.
 #' @param group Optional tidy selection of columns kept together during allocation.
-#' @param balance Balance observation counts rather than group counts.
+#' @inheritParams group_folds
 #' @param seed Optional local random seed; does not change the caller's RNG state.
 #' @details `.by` qualifies group identities; it does not create a separate
 #'   V-fold schedule within each domain. Every observation is assessed once

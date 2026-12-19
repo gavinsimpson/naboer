@@ -197,6 +197,20 @@ station_vfold <- observations |>
 as_tibble(station_vfold)
 ```
 
+With `balance = TRUE`, the largest group goes first. Each group goes into
+the fold with the fewest observations so far. The shuffle only settles ties
+in group size. When every group has a different size, changing the seed
+gives the same split. For repeated random splits, use `balance = FALSE` to
+shuffle groups and keep the number of groups per fold about equal. Check
+how many observations each fold contains.
+
+```{r repeated-groups}
+splits <- lapply(1:3, function(seed) {
+  group_folds(visits, station, v = 3, balance = FALSE, seed = seed)
+})
+lapply(splits, function(f) as_tibble(f)$n_assessment)
+```
+
 Use `group = network` if the prediction target is a new network. If the
 networks are independent for the purpose of defining groups or adding buffers,
 use `.by = network`. This keeps group boundaries and buffers within networks.
