@@ -43,7 +43,10 @@ times. Export needs at least two folds. To refit a single fold, use
 \details{
 Before mgcv 1.9-7, when each row has a fold of its own, export puts
 the folds in observation order for covariance calculations. It updates
-the sample numbers to match and omits \code{sample} if you select all folds.
+the sample numbers to match.
+
+Selecting all folds is the same as leaving \code{sample} unset. Export omits
+the field in that case, even if you supply the folds in a different order.
 
 With mgcv 1.9-4, supply at least two explicit fold numbers to sample
 when a fold leaves out several rows. From 1.9-5 you can also give the

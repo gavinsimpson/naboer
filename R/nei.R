@@ -7,7 +7,10 @@
 #'
 #' Before mgcv 1.9-7, when each row has a fold of its own, export puts
 #' the folds in observation order for covariance calculations. It updates
-#' the sample numbers to match and omits `sample` if you select all folds.
+#' the sample numbers to match.
+#'
+#' Selecting all folds is the same as leaving `sample` unset. Export omits
+#' the field in that case, even if you supply the folds in a different order.
 #'
 #' With mgcv 1.9-4, supply at least two explicit fold numbers to sample
 #' when a fold leaves out several rows. From 1.9-5 you can also give the
@@ -61,7 +64,7 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
       abort_naboer("`sample` must be a positive fold count or unique valid fold indices.")
     }
     sample <- as.integer(sample)
-    if (needs_covariance_workaround && nei_samples_all_folds(sample, m)) sample <- NULL
+    if (nei_sample_size(sample) == m) sample <- NULL
   }
   if (!is.numeric(max_bytes) || length(max_bytes) != 1L || is.na(max_bytes) || max_bytes < 0) abort_naboer("`max_bytes` must be nonnegative or Inf.")
   omission_sizes <- sizes$omission
@@ -157,8 +160,8 @@ validate_nei_version <- function(x, n, version, membership_checked = FALSE) {
       any(s < 1 | s > length(x$ma)) || (length(s) > 1L && anyDuplicated(s))) {
       abort_naboer("Invalid sample setting.")
     }
-    if (needs_covariance_workaround && nei_samples_all_folds(s, length(x$ma))) {
-      abort_naboer("Omit `sample` when using all folds with this version of mgcv.", "compatibility")
+    if (nei_sample_size(s) == length(x$ma)) {
+      abort_naboer("Omit `sample` when using all folds.", "compatibility")
     }
     check_nei_scalar_sample(s, diff(c(0, x$ma)), version)
   }
@@ -174,8 +177,8 @@ check_nei_fold_count <- function(n) {
   }
 }
 
-nei_samples_all_folds <- function(sample, m) {
-  length(sample) == m || (length(sample) == 1L && sample == m)
+nei_sample_size <- function(sample) {
+  if (length(sample) == 1L) sample else length(sample)
 }
 
 check_nei_scalar_sample <- function(sample, omission_sizes, version) {
