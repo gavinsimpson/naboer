@@ -212,15 +212,12 @@ test_that("mgcv compatibility checks reject single folds and gate scalar samplin
   expect_identical(as_nei(buffered, sample = c(1L, 3L))$sample, c(1L, 3L))
 })
 
-test_that("affected mgcv versions receive focal folds and samples in row order", {
+test_that("complete focal folds and explicit samples follow observation order", {
   data <- tibble::tibble(y = 1:5)
   omissions <- list(1:2, 1:3, 3:4, 2:5, 4:5)
   indices <- c(4L, 1L, 5L, 2L, 3L)
   canonical <- custom_folds(data, as.list(1:5), omissions)
   permuted <- custom_folds(data, as.list(indices), omissions[indices])
-  version <- package_version("1.9-5")
-  testthat::local_mocked_bindings(nei_mgcv_version = function() version)
-
   plain <- as_nei(canonical)
   expect_identical(as_nei(permuted), plain)
   expect_identical(as_nei(permuted, sample = c(4L, 1L))$sample, c(2L, 4L))
@@ -228,28 +225,21 @@ test_that("affected mgcv versions receive focal folds and samples in row order",
   expect_identical(as_nei(permuted, sample = 5L), plain)
   expect_identical(assessment_indices(permuted), as.list(indices))
 
-  version <- package_version("1.9-7")
-  unchecked <- as_nei(permuted, sample = c(4L, 1L))
-  expect_identical(unchecked$d, indices)
-  expect_identical(unchecked$sample, c(4L, 1L))
+  partial <- custom_folds(data, as.list(indices[1:4]), omissions[indices[1:4]])
+  packed <- as_nei(partial, sample = c(4L, 1L))
+  expect_identical(packed$d, indices[1:4])
+  expect_identical(packed$sample, c(4L, 1L))
 })
 
-test_that("direct nei lists must use safe fold order on affected mgcv", {
-  version <- package_version("1.9-5")
-  testthat::local_mocked_bindings(nei_mgcv_version = function() version)
+test_that("direct nei lists require observation order only for complete focal folds", {
   plain <- list(a = 1:5, ma = 1:5, d = as.numeric(1:5), md = 1:5)
   reversed <- list(a = 5:1, ma = 1:5, d = 5:1, md = 1:5)
   partial <- list(a = c(4, 2), ma = 1:2, d = c(4, 2), md = 1:2)
   expect_invisible(validate_nei(plain, 5))
   expect_invisible(validate_nei(partial, 5))
-  for (v in c("1.9-4", "1.9-5", "1.9-6")) {
-    version <- package_version(v)
-    expect_error(validate_nei(reversed, 5), "observation order",
-      class = "naboer_error_compatibility"
-    )
-  }
-  version <- package_version("1.9-7")
-  expect_invisible(validate_nei(reversed, 5))
+  expect_error(validate_nei(reversed, 5), "observation order",
+    class = "naboer_error_compatibility"
+  )
 })
 
 test_that("selecting every fold is independent of the assessment layout", {
@@ -267,12 +257,11 @@ test_that("selecting every fold is independent of the assessment layout", {
   }
 })
 
-test_that("explicit jackknife requires one assessment per row regardless of fold ordering rules", {
+test_that("explicit jackknife requires one assessment per row in its own fold", {
   data <- tibble::tibble(y = 1:5)
   block <- custom_folds(data, list(1:2, 3:5))
   partial <- custom_folds(data, list(1L, 4L))
   repeated <- custom_folds(data, as.list(c(1L, 2L, 3L, 4L, 4L)))
-  testthat::local_mocked_bindings(nei_needs_covariance_workaround = function(version) FALSE)
 
   for (folds in list(block, partial, repeated)) {
     expect_error(as_nei(folds, jackknife = TRUE), "one singleton assessment fold",

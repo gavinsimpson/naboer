@@ -252,9 +252,13 @@ month <- time_span(1, "months", "calendar")
 check_reciprocity(neighbourhoods(dates, index = day, temporal = temporal_window(month)))
 ```
 
-On affected mgcv releases, `as_nei()` puts folds in data row order for
-covariance calculations when each observation has exactly one fold assessing
-it alone. It also translates any explicit sample numbers to that order.
+When each observation is assessed once in a fold of its own, `as_nei()`
+puts the folds in data row order and updates any sample indices. In some
+versions of mgcv, changing the order can change the standard errors.
+It can also change the smoothness chosen by QNCV for a location-scale
+model such as `gaulss()` with `gamma` different from 1. For grouped,
+partial or repeated assessments, `as_nei()` keeps the supplied fold order.
+
 To request raw jackknife covariance in `gam()` with `jackknife = TRUE`,
 assess each observation once in a fold that scores it alone. The fold
 can still omit neighbours.

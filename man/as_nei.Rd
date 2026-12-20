@@ -41,9 +41,11 @@ times. Export needs at least two folds. To refit a single fold, use
 \code{\link[=analysis_indices]{analysis_indices()}} and \code{\link[=assessment_indices]{assessment_indices()}} or \code{\link[=as_rset]{as_rset()}}.
 }
 \details{
-Before mgcv 1.9-7, when each row has a fold of its own, export puts
-the folds in observation order for covariance calculations. It updates
-the sample numbers to match.
+When each observation is assessed once in a fold of its own, export
+puts the folds in observation order and updates any sample indices.
+On some mgcv versions the order can affect standard errors or the
+smoothness chosen by QNCV in a location-scale model. Export preserves
+the order of grouped, partial and repeated assessments.
 
 Selecting all folds is the same as leaving \code{sample} unset. Export omits
 the field in that case, even if you supply the folds in a different order.

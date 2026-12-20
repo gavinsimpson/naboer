@@ -69,8 +69,8 @@
 * Allow for rounding at positive phylogenetic distance and cluster height
   cut-offs. A cut-off of zero still requires an exact match. Recheck the
   order of tree edges before calculating distances.
-* On affected mgcv releases, export complete focal designs in observation order
-  for covariance calculations. Preserve which folds are sampled and omit the
+* Export complete focal designs in observation order to protect covariance
+  estimates and QNCV fits. Preserve which folds are sampled and omit the
   sampling field when all folds are selected. Require each observation to
   have its own assessment fold when requesting raw jackknife covariance.
   `validate_nei()` now also flags complete focal folds in the wrong order
