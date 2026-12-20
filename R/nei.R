@@ -56,20 +56,10 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
   if (!is.null(data)) check_fold_row_count(x, data)
   m <- index_nfold(x$assessment)
   check_nei_fold_count(m)
-  version <- nei_mgcv_version()
   if (!is.null(jackknife) && (!is.logical(jackknife) || length(jackknife) != 1L || is.na(jackknife))) abort_naboer("`jackknife` must be NULL, TRUE or FALSE.")
-  if (!is.null(sample)) {
-    if (!is.numeric(sample) || !length(sample) || anyNA(sample) || any(!is.finite(sample)) ||
-      any(sample != floor(sample)) || any(sample < 1 | sample > m) ||
-      (length(sample) > 1L && anyDuplicated(sample))) {
-      abort_naboer("`sample` must be a positive fold count or unique valid fold indices.")
-    }
-    sample <- as.integer(sample)
-    if (nei_sample_size(sample) == m) sample <- NULL
-  }
   if (!is.numeric(max_bytes) || length(max_bytes) != 1L || is.na(max_bytes) || max_bytes < 0) abort_naboer("`max_bytes` must be nonnegative or Inf.")
   omission_sizes <- sizes$omission
-  check_nei_scalar_sample(sample, omission_sizes, version)
+  sample <- check_nei_sample(sample, m, omission_sizes, exporting = TRUE)
   assessment_sizes <- sizes$assessment
   lengths <- c(sum(assessment_sizes), sum(omission_sizes))
   if (any(lengths > .Machine$integer.max) || m > .Machine$integer.max) abort_naboer("The packed structure exceeds mgcv's integer index limit. Reduce the number or width of folds.", "overflow")
@@ -92,8 +82,8 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
   out <- list(a = a$values, ma = a$ends, d = d$values, md = d$ends)
   if (!is.null(sample)) out$sample <- sample
   if (!is.null(jackknife)) out$jackknife <- jackknife
-  # Membership was checked before or during packing.
-  validate_nei_version(out, x$ctx$n, version, membership_checked = TRUE)
+  # Membership and sampling were checked before or during packing.
+  validate_packed_nei(out, x$ctx$n, from_folds = TRUE)
   out
 }
 
@@ -112,10 +102,10 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
 #' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
 #' validate_nei(as_nei(f), nrow(x))
 validate_nei <- function(x, n) {
-  validate_nei_version(x, n, nei_mgcv_version())
+  validate_packed_nei(x, n)
 }
 
-validate_nei_version <- function(x, n, version, membership_checked = FALSE) {
+validate_packed_nei <- function(x, n, from_folds = FALSE) {
   n <- check_count(n, "n", 2L)
   required <- c("a", "ma", "d", "md")
   if (!is.list(x) || !all(required %in% names(x))) abort_naboer("Supply all of a, ma, d and md.", "structure")
@@ -132,10 +122,15 @@ validate_nei_version <- function(x, n, version, membership_checked = FALSE) {
     abort_naboer("Packed endpoints or observation bounds are invalid.", "indices")
   }
   check_nei_fold_count(length(x$ma))
-  if (!membership_checked) for (i in seq_along(x$ma)) {
-    a <- x$a[seq.int(if (i == 1L) 1L else x$ma[[i - 1L]] + 1L, x$ma[[i]])]
-    d <- x$d[seq.int(if (i == 1L) 1L else x$md[[i - 1L]] + 1L, x$md[[i]])]
-    if (anyDuplicated(a) || anyDuplicated(d) || !all(d %in% a) || length(a) >= n) abort_naboer("Invalid assessment/omission membership or empty analysis set.", "indices")
+  if (!from_folds) {
+    check_nei_sample(x$sample, length(x$ma), diff(c(0, x$ma)))
+    for (i in seq_along(x$ma)) {
+      a <- x$a[seq.int(if (i == 1L) 1L else x$ma[[i - 1L]] + 1L, x$ma[[i]])]
+      d <- x$d[seq.int(if (i == 1L) 1L else x$md[[i - 1L]] + 1L, x$md[[i]])]
+      if (anyDuplicated(a) || anyDuplicated(d) || !all(d %in% a) || length(a) >= n) {
+        abort_naboer("Invalid assessment/omission membership or empty analysis set.", "indices")
+      }
+    }
   }
   if (!is.null(x$jackknife) && (!is.logical(x$jackknife) || length(x$jackknife) != 1L || is.na(x$jackknife))) abort_naboer("Invalid jackknife setting.")
   complete <- nei_complete_focal(x$d, x$md, n)
@@ -151,17 +146,6 @@ validate_nei_version <- function(x, n, version, membership_checked = FALSE) {
       "Use `NULL` for mgcv's default or `FALSE` for its standard Bayesian covariance."
     ), "compatibility")
   }
-  if (!is.null(x$sample)) {
-    s <- x$sample
-    if (!is.numeric(s) || !length(s) || anyNA(s) || any(!is.finite(s)) || any(s != floor(s)) ||
-      any(s < 1 | s > length(x$ma)) || (length(s) > 1L && anyDuplicated(s))) {
-      abort_naboer("Invalid sample setting.")
-    }
-    if (nei_sample_size(s) == length(x$ma)) {
-      abort_naboer("Omit `sample` when using all folds.", "compatibility")
-    }
-    check_nei_scalar_sample(s, diff(c(0, x$ma)), version)
-  }
   invisible(x)
 }
 
@@ -174,18 +158,26 @@ check_nei_fold_count <- function(n) {
   }
 }
 
-nei_sample_size <- function(sample) {
-  if (length(sample) == 1L) sample else length(sample)
-}
-
-check_nei_scalar_sample <- function(sample, omission_sizes, version) {
-  if (length(sample) == 1L && version < "1.9-5" &&
+check_nei_sample <- function(sample, m, omission_sizes, exporting = FALSE) {
+  if (is.null(sample)) return(NULL)
+  if (!is.numeric(sample) || !length(sample) || anyNA(sample) || any(!is.finite(sample)) ||
+    any(sample != floor(sample)) || any(sample < 1 | sample > m) ||
+    (length(sample) > 1L && anyDuplicated(sample))) {
+    abort_naboer("`sample` must be a positive fold count or unique valid fold indices.")
+  }
+  scored <- if (length(sample) == 1L) sample else length(sample)
+  if (scored == m) {
+    if (exporting) return(NULL)
+    abort_naboer("Omit `sample` when using all folds.", "compatibility")
+  }
+  if (length(sample) == 1L && nei_mgcv_version() < "1.9-5" &&
     any(omission_sizes != 1)) {
     abort_naboer(paste0(
       "Scalar `sample` for nonsingleton omissions requires mgcv 1.9-5 or later. ",
       "Supply at least two explicit fold numbers, or omit `sample` to use all folds."
     ), "compatibility")
   }
+  as.integer(sample)
 }
 
 nei_mgcv_version <- function() {

@@ -138,8 +138,9 @@ test_that("packed export guards allocation and preserves optional settings", {
   for (bad in list(-1, NA_real_, c(1, 2), "a")) {
     expect_error(as_nei(folds, max_bytes = bad), "max_bytes")
   }
-  for (bad in list(0, NA_real_, c(1, 1), 9, 1.5, Inf, character())) {
+  for (bad in list(0, NA_real_, c(1, 1), 9, 1.5, Inf, character(), integer(), rep(1L, 8))) {
     expect_error(as_nei(folds, sample = bad), "sample")
+    expect_error(validate_nei(c(plain, list(sample = bad)), 8), "sample")
   }
   for (bad in list(1, NA, c(TRUE, FALSE))) {
     expect_error(as_nei(folds, jackknife = bad), "jackknife")
