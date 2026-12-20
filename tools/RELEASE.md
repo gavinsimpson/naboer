@@ -19,12 +19,24 @@ source or tests require fresh checks.
       including both manuals and all six vignettes.
 - [x] Update [CRAN comments](../cran-comments.md) with local results.
 
+## mgcv compatibility follow-up
+
+The [validation record](VALIDATION.md) covers the package changes through
+`bad0ecc` and the separate checks of mgcv itself. The workflow tests
+mgcv 1.9-4, 1.9-5, the published 1.9-6 when available and a fresh SVN
+export. Development builds can share a version number while differing
+in the fixes they contain.
+
 ## Still to verify
 
 - [ ] Run the platform matrix, the job with only required dependencies,
       coverage and the website workflow against the updated revision.
-- [ ] Confirm the covariance comparisons on mgcv 1.9-7 when available.
-      The workflow reports a notice until CRAN publishes it.
+- [ ] Check the actual mgcv release against the direct tests in
+      [check-mgcv-upstream.R](check-mgcv-upstream.R). Confirm both
+      Gaussian covariance and QNCV smoothness under reordered folds
+      before changing how complete folds are exported.
+- [ ] Review the residual allocation in discrete `bam()` before relaxing
+      the limit on scored folds. Check the jackknife requirements separately.
 - [ ] Review the final candidate and approve any release or submission
       separately.
 

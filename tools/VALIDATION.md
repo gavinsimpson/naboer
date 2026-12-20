@@ -1,5 +1,48 @@
 # Validation of naboer 0.1.0
 
+## mgcv compatibility checks on 20 December 2026
+
+The full suite passed **1,064 assertions** on each of mgcv 1.9-4, 1.9-5
+and SVN r8687, with no failures, warnings or skips. Each run used a
+separate library. The development build reports version 1.9-6.
+CRAN still listed 1.9-5. We also ran the workflow's 301 focused
+assertions locally on each build.
+
+The package source and tests at `bad0ecc` passed `R CMD build` and
+`R CMD check --as-cran` on macOS with R 4.6.2 and mgcv 1.9-5. There
+were **0 errors, 0 warnings and 1 NOTE**. The incoming checks enabled by
+`--as-cran` reported “New submission” because the package is new to CRAN.
+No stages were disabled. Examples, tests, all six vignette rebuilds and
+both manuals passed. Coverage was 96.49% overall, 97.45% for the core
+files and 100% for `R/nei.R`.
+
+The local pkgdown build with r8687 included all six articles and the
+reference pages. The Mauna Loa example gave finite prediction standard
+errors and positive covariance eigenvalues. Pandoc reported deprecated
+`--mathml` and `--mathjax` options during site generation.
+
+### Checking mgcv directly
+
+Run `Rscript --vanilla tools/check-mgcv-upstream.R` with the desired
+mgcv library first on `R_LIBS`. The script prints the library path and
+tests mgcv without going through naboer. Add `--strict` to return a
+nonzero exit status if any example fails. The workflow reports these
+results separately from the required package tests.
+
+On r8687, four of the eleven examples passed. The Gaussian fold order,
+constant offset and sampled `bam()` comparisons passed, as did the
+negative binomial test that reverses each omitted pair. Five `gaulss()`
+examples, the Tweedie NCV fit and the discrete `bam()` standard error
+example still failed. All eleven passed on a separate local build of
+r8687 with the proposed location-scale, Tweedie and covariance patches.
+
+The direct script avoids two cases that can pass incompatible dimensions
+to native code. Package tests reject raw jackknife requests for incomplete,
+grouped or repeated assessments. They also check the number of folds
+scored by `bam()` after sampling, before calling mgcv. A separate
+`gam()` test scores more folds than rows and compares the predictions
+and scores with independent Gaussian refits.
+
 ## Review follow-up on 19 December 2026
 
 The package source checked was `a3cc095` on `gls/review-followup`.
@@ -22,8 +65,7 @@ This record and the benchmark results in `tools/` are excluded from the build.
 - The full test suite passed **981 assertions** with no failures, warnings
   or skips. Running the same suite with mgcv 1.9-4 in a separate library
   gave the same result. The source index listed 1.9-5 when checked.
-  The CI job for 1.9-7 will run the covariance comparisons when that
-  release is available. The simulated version tests only check the
+  At that point, the simulated version tests checked only the
   package's choice of code path.
 - At `69162b0`, before the citation-only change, covr 4.1.0 measured
   **96.48% overall** and **97.42%** for folds, indices, nei and utils.
