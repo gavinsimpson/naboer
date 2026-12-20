@@ -118,6 +118,31 @@ test_that("weighted block criteria score assessment rows and retain repetition",
   }
 })
 
+test_that("reordering complete folds preserves a Gaussian location-scale QNCV fit", {
+  set.seed(2)
+  rows <- 1:180
+  data <- data.frame(x = seq(0, 1, length.out = length(rows)))
+  data$y <- sin(2 * pi * data$x) +
+    stats::rnorm(length(rows), sd = exp(-1.5 + cos(2 * pi * data$x)))
+  shuffled <- sample(rows)
+  omissions <- lapply(rows, function(i) seq.int(max(1L, i - 1L), min(length(rows), i + 1L)))
+  fit <- function(i) {
+    folds <- custom_folds(data, as.list(i), omissions[i])
+    # The affected gradient term vanishes at the default gamma of 1.
+    mgcv::gam(list(y ~ s(x, k = 6), ~ s(x, k = 5)),
+      family = mgcv::gaulss(), data = data, method = "QNCV", gamma = 1.2,
+      nei = as_nei(folds), na.action = stats::na.fail
+    )
+  }
+  original <- fit(rows)
+  permuted <- fit(shuffled)
+  expect_identical(original$outer.info$conv, "full convergence")
+  expect_identical(permuted$outer.info$conv, "full convergence")
+  expect_equal(as.numeric(original$gcv.ubre), as.numeric(permuted$gcv.ubre), tolerance = 1e-6)
+  expect_equal(original$sp, permuted$sp, tolerance = 1e-6)
+  expect_equal(stats::fitted(original), stats::fitted(permuted), tolerance = 1e-6)
+})
+
 test_that("sampled bam NCV receives complete neighbourhoods for covariance", {
   skip_if_not_installed("mgcv", minimum_version = "1.9.4")
   n <- 80L
