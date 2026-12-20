@@ -33,6 +33,20 @@ test_that("Gaussian NCV equals independent fixed-penalty leave-out refits", {
   )
   expect_equal(as.numeric(quadratic$gcv.ubre), as.numeric(fit$gcv.ubre), tolerance = 1e-6)
   expect_equal(stats::coef(quadratic), stats::coef(fit), tolerance = 1e-6)
+
+  # With gam() a fold can contribute again even after all rows were assessed.
+  rows <- c(seq_len(n), 17L, 3L, 17L)
+  repeated <- custom_folds(x, as.list(rows), omitted[rows])
+  nei <- as_nei(repeated, target = "gam", jackknife = FALSE)
+  for (method in c("NCV", "QNCV")) {
+    fit <- mgcv::gam(G = setup, sp = sp, method = method, nei = nei)
+    expect_equal(as.numeric(fit$gcv.ubre),
+      sum((setup$y[rows] - predictions[rows])^2), tolerance = 1e-6
+    )
+    expect_equal(as.numeric(attr(fit$gcv.ubre, "eta.cv")), predictions[rows],
+      tolerance = 1e-6
+    )
+  }
 })
 
 test_that("gam optimises NCV and QNCV for Gaussian and Poisson data", {
