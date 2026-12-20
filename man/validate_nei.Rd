@@ -4,12 +4,17 @@
 \alias{validate_nei}
 \title{Validate a packed mgcv neighbourhood structure}
 \usage{
-validate_nei(x, n)
+validate_nei(x, n, target = NULL)
 }
 \arguments{
 \item{x}{A list with \code{a}, \code{ma}, \code{d} and \code{md} components.}
 
-\item{n}{Number of observations; required for checking upper bounds.}
+\item{n}{Number of observations used to fit the model.}
+
+\item{target}{The default (\code{NULL}) and \code{"bam"} both limit the number of
+folds scored after sampling to the number of observations. Set
+\code{target = "gam"} to score more folds with \code{gam()}. Omit \code{sample} in
+that case. The returned list does not record the target.}
 }
 \value{
 \code{x}, invisibly, or a structured error.

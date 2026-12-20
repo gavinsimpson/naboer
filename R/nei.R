@@ -30,8 +30,8 @@
 #' no substantially negative eigenvalues. Sampling just one fold can give a
 #' warning when mgcv takes the maximum of an empty vector.
 #' @param x A `naboer_folds` object.
-#' @param sample Optional bam sampling specification: one positive count, or a
-#'   vector of input fold numbers. A length-one value always means a count.
+#' @param sample For `bam()`, give a positive count or a vector of input
+#'   fold numbers. A single number always means a count.
 #' @param jackknife Covariance setting for `gam()`. Leave it at `NULL` to use
 #'   mgcv's default. To request raw jackknife covariance with `TRUE`, each
 #'   observation must be assessed once, in a fold that scores it alone.
@@ -42,6 +42,10 @@
 #'   number of rows. Supply the data
 #'   in the observation order used to build the folds. For cubbles, use the
 #'   unfolded observations returned by [fold_data()].
+#' @param target The default (`NULL`) and `"bam"` both limit the number of
+#'   folds scored after sampling to the number of observations. Set
+#'   `target = "gam"` to score more folds with `gam()`. Omit `sample` in
+#'   that case. The returned list does not record the target.
 #' @return A plain list with `a`, `ma`, `d`, `md`, and optional settings.
 #' @export
 #' @examples
@@ -50,8 +54,13 @@
 #' assessment_indices(f, 3)
 #' omission_indices(f, 3)
 #' as_nei(f, data = x)
+#'
+#' repeated <- custom_folds(x, as.list(rep(1:6, 2)))
+#' as_nei(repeated, target = "gam")
+#' as_nei(repeated, target = "bam", sample = c(1L, 3L, 8L))
 as_nei <- function(x, sample = NULL, jackknife = NULL,
-                   max_bytes = getOption("naboer.max_bytes", 1024^3), data = NULL) {
+                   max_bytes = getOption("naboer.max_bytes", 1024^3), data = NULL,
+                   target = NULL) {
   sizes <- checked_fold_sizes(x, packing = TRUE)
   if (!is.null(data)) check_fold_row_count(x, data)
   m <- index_nfold(x$assessment)
@@ -59,7 +68,7 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
   if (!is.null(jackknife) && (!is.logical(jackknife) || length(jackknife) != 1L || is.na(jackknife))) abort_naboer("`jackknife` must be NULL, TRUE or FALSE.")
   if (!is.numeric(max_bytes) || length(max_bytes) != 1L || is.na(max_bytes) || max_bytes < 0) abort_naboer("`max_bytes` must be nonnegative or Inf.")
   omission_sizes <- sizes$omission
-  sample <- check_nei_sample(sample, m, omission_sizes, exporting = TRUE)
+  sample <- check_nei_sample(sample, m, x$ctx$n, target, omission_sizes, exporting = TRUE)
   assessment_sizes <- sizes$assessment
   lengths <- c(sum(assessment_sizes), sum(omission_sizes))
   if (any(lengths > .Machine$integer.max) || m > .Machine$integer.max) abort_naboer("The packed structure exceeds mgcv's integer index limit. Reduce the number or width of folds.", "overflow")
@@ -83,7 +92,7 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
   if (!is.null(sample)) out$sample <- sample
   if (!is.null(jackknife)) out$jackknife <- jackknife
   # Membership and sampling were checked before or during packing.
-  validate_packed_nei(out, x$ctx$n, from_folds = TRUE)
+  validate_packed_nei(out, x$ctx$n, target, from_folds = TRUE)
   out
 }
 
@@ -94,18 +103,19 @@ as_nei <- function(x, sample = NULL, jackknife = NULL,
 #' [as_nei()] makes these adjustments when exporting a fold object.
 #' This function checks an existing list without changing it.
 #' @param x A list with `a`, `ma`, `d` and `md` components.
-#' @param n Number of observations; required for checking upper bounds.
+#' @param n Number of observations used to fit the model.
+#' @inheritParams as_nei
 #' @return `x`, invisibly, or a structured error.
 #' @export
 #' @examples
 #' x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
 #' f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
 #' validate_nei(as_nei(f), nrow(x))
-validate_nei <- function(x, n) {
-  validate_packed_nei(x, n)
+validate_nei <- function(x, n, target = NULL) {
+  validate_packed_nei(x, n, target)
 }
 
-validate_packed_nei <- function(x, n, from_folds = FALSE) {
+validate_packed_nei <- function(x, n, target, from_folds = FALSE) {
   n <- check_count(n, "n", 2L)
   required <- c("a", "ma", "d", "md")
   if (!is.list(x) || !all(required %in% names(x))) abort_naboer("Supply all of a, ma, d and md.", "structure")
@@ -123,7 +133,7 @@ validate_packed_nei <- function(x, n, from_folds = FALSE) {
   }
   check_nei_fold_count(length(x$ma))
   if (!from_folds) {
-    check_nei_sample(x$sample, length(x$ma), diff(c(0, x$ma)))
+    check_nei_sample(x$sample, length(x$ma), n, target, diff(c(0, x$ma)))
     for (i in seq_along(x$ma)) {
       a <- x$a[seq.int(if (i == 1L) 1L else x$ma[[i - 1L]] + 1L, x$ma[[i]])]
       d <- x$d[seq.int(if (i == 1L) 1L else x$md[[i - 1L]] + 1L, x$md[[i]])]
@@ -158,14 +168,33 @@ check_nei_fold_count <- function(n) {
   }
 }
 
-check_nei_sample <- function(sample, m, omission_sizes, exporting = FALSE) {
-  if (is.null(sample)) return(NULL)
-  if (!is.numeric(sample) || !length(sample) || anyNA(sample) || any(!is.finite(sample)) ||
-    any(sample != floor(sample)) || any(sample < 1 | sample > m) ||
-    (length(sample) > 1L && anyDuplicated(sample))) {
-    abort_naboer("`sample` must be a positive fold count or unique valid fold indices.")
+check_nei_sample <- function(sample, m, n, target, omission_sizes, exporting = FALSE) {
+  if (!is.null(target) && (!is.character(target) || length(target) != 1L ||
+    !target %in% c("gam", "bam"))) {
+    abort_naboer('`target` must be NULL, "gam" or "bam".')
   }
-  scored <- if (length(sample) == 1L) sample else length(sample)
+  if (isTRUE(target == "gam")) {
+    if (!is.null(sample)) abort_naboer("`gam()` scores all folds. Omit `sample`.")
+    return(NULL)
+  }
+  scored <- m
+  if (!is.null(sample)) {
+    if (!is.numeric(sample) || !length(sample) || anyNA(sample) || any(!is.finite(sample)) ||
+      any(sample != floor(sample)) || any(sample < 1 | sample > m) ||
+      (length(sample) > 1L && anyDuplicated(sample))) {
+      abort_naboer("`sample` must be a positive fold count or unique valid fold indices.")
+    }
+    scored <- if (length(sample) == 1L) sample else length(sample)
+  }
+  # Discrete bam returns one residual per scored fold in a buffer of n rows.
+  if (scored > n) {
+    abort_naboer(paste0(
+      "`bam()` would score ", scored, " folds for ", n, " observations. ",
+      "Use `sample` to select at most ", n, " folds for `bam()`, ",
+      'or set `target = "gam"` and omit `sample` for `gam()`.'
+    ), "compatibility")
+  }
+  if (is.null(sample)) return(NULL)
   if (scored == m) {
     if (exporting) return(NULL)
     abort_naboer("Omit `sample` when using all folds.", "compatibility")
@@ -174,7 +203,8 @@ check_nei_sample <- function(sample, m, omission_sizes, exporting = FALSE) {
     any(omission_sizes != 1)) {
     abort_naboer(paste0(
       "Scalar `sample` for nonsingleton omissions requires mgcv 1.9-5 or later. ",
-      "Supply at least two explicit fold numbers, or omit `sample` to use all folds."
+      "Supply at least two explicit fold numbers.",
+      if (m <= n) " You can also omit `sample` to use all folds."
     ), "compatibility")
   }
   as.integer(sample)

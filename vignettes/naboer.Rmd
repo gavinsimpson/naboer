@@ -234,6 +234,18 @@ sample of folds, keep the full design and pass `sample` to `as_nei()`.
 The [Mauna Loa example](performance.html#fitting-with-sampled-neighbourhoods)
 fits a trend and seasonal cycle using this approach.
 
+Some versions of `bam()` reserve space for only one residual per
+observation. By default, `as_nei()` and `validate_nei()` stop if `bam()`
+would score more folds than there are observations. The check counts
+folds after sampling. For example, five-fold cross-validation repeated
+ten times gives 50 folds, even though each row is assessed ten times.
+
+If you have more folds than rows, either select a sample for `bam()`
+or use `as_nei(folds, target = "gam")` to score all folds with `gam()`.
+Keep that list for `gam()` only. Build folds on the rows you will fit
+and use `na.action = na.fail` so missing values cannot silently change
+the number or order of rows.
+
 ### Covariance and standard errors
 
 Wood's dependence-adjusted covariance assumes one assessment fold per

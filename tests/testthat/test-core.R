@@ -258,6 +258,53 @@ test_that("selecting every fold is independent of the assessment layout", {
   }
 })
 
+test_that("bam checks the number of folds scored after sampling", {
+  data <- data.frame(y = 1:5)
+  folds <- custom_folds(data, as.list(c(1:5, 2L, 3L)))
+  packed <- as_nei(folds, target = "gam")
+  expect_identical(packed$d, c(1:5, 2L, 3L))
+  expect_invisible(validate_nei(packed, 5L, target = "gam"))
+
+  for (target in list(NULL, "bam")) {
+    for (sample in list(NULL, 6L, 2:7, 7L, 7:1)) {
+      expect_error(as_nei(folds, sample = sample, target = target),
+        "score [67] folds for 5 observations", class = "naboer_error_compatibility"
+      )
+      packed$sample <- sample
+      expect_error(validate_nei(packed, 5L, target = target),
+        "score [67] folds for 5 observations", class = "naboer_error_compatibility"
+      )
+    }
+    for (sample in list(1L, 5L, 3:7, c(7L, 2L))) {
+      packed$sample <- sample
+      expect_identical(as_nei(folds, sample = sample, target = target), packed)
+      expect_invisible(validate_nei(packed, 5L, target = target))
+    }
+    # Five folds can contain more than five assessments.
+    pairs <- custom_folds(data, list(1:2, 2:3, 3:4, 4:5, c(1L, 5L)))
+    nei <- as_nei(pairs, target = target)
+    expect_length(nei$d, 10L)
+    expect_invisible(validate_nei(nei, 5L, target = target))
+  }
+})
+
+test_that("only an explicit gam target bypasses the bam limit", {
+  data <- data.frame(y = 1:5)
+  folds <- custom_folds(data, as.list(c(1:5, 1L)))
+  packed <- as_nei(folds, target = "gam")
+  expect_error(as_nei(folds, max_bytes = 0), "score 6 folds",
+    class = "naboer_error_compatibility"
+  )
+  expect_error(as_nei(folds, target = "gam", jackknife = TRUE), "jackknife")
+  for (target in list("g", "GAM", FALSE, NA_character_, c("gam", "bam"))) {
+    expect_error(as_nei(folds, target = target), "target")
+    expect_error(validate_nei(packed, 5L, target = target), "target")
+  }
+  packed$sample <- 2L
+  expect_error(as_nei(folds, target = "gam", sample = 2L), "Omit .*sample")
+  expect_error(validate_nei(packed, 5L, target = "gam"), "Omit .*sample")
+})
+
 test_that("explicit jackknife requires one assessment per row in its own fold", {
   data <- tibble::tibble(y = 1:5)
   block <- custom_folds(data, list(1:2, 3:5))

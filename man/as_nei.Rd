@@ -9,14 +9,15 @@ as_nei(
   sample = NULL,
   jackknife = NULL,
   max_bytes = getOption("naboer.max_bytes", 1024^3),
-  data = NULL
+  data = NULL,
+  target = NULL
 )
 }
 \arguments{
 \item{x}{A \code{naboer_folds} object.}
 
-\item{sample}{Optional bam sampling specification: one positive count, or a
-vector of input fold numbers. A length-one value always means a count.}
+\item{sample}{For \code{bam()}, give a positive count or a vector of input
+fold numbers. A single number always means a count.}
 
 \item{jackknife}{Covariance setting for \code{gam()}. Leave it at \code{NULL} to use
 mgcv's default. To request raw jackknife covariance with \code{TRUE}, each
@@ -30,6 +31,11 @@ column is present, check the ordered IDs. Otherwise check only the
 number of rows. Supply the data
 in the observation order used to build the folds. For cubbles, use the
 unfolded observations returned by \code{\link[=fold_data]{fold_data()}}.}
+
+\item{target}{The default (\code{NULL}) and \code{"bam"} both limit the number of
+folds scored after sampling to the number of observations. Set
+\code{target = "gam"} to score more folds with \code{gam()}. Omit \code{sample} in
+that case. The returned list does not record the target.}
 }
 \value{
 A plain list with \code{a}, \code{ma}, \code{d}, \code{md}, and optional settings.
@@ -72,4 +78,8 @@ f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
 assessment_indices(f, 3)
 omission_indices(f, 3)
 as_nei(f, data = x)
+
+repeated <- custom_folds(x, as.list(rep(1:6, 2)))
+as_nei(repeated, target = "gam")
+as_nei(repeated, target = "bam", sample = c(1L, 3L, 8L))
 }

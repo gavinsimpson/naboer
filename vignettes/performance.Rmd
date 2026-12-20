@@ -157,7 +157,7 @@ limit is 1 GiB and can be changed with the `naboer.max_bytes` option or for one
 call with `max_bytes`.
 
 ```{r export-nei}
-co2_nei <- as_nei(co2_folds, data = co2_monthly,
+co2_nei <- as_nei(co2_folds, data = co2_monthly, target = "bam",
   sample = sampled_folds, max_bytes = 100 * 1024^2
 )
 lengths(co2_nei)
@@ -167,7 +167,9 @@ The `sample` vector has the 120 fold numbers to score. The assessment vector
 `d` still lists all 468 target months, and the omission vector `a` has 3,264
 entries because each month is omitted in several folds. The vectors `ma` and
 `md` mark the ends of all 468 folds. `bam()` needs the complete `nei` structure
-even when it scores only a sample.
+even when it scores only a sample. The check for `bam()` compares the
+120 folds to score with the 468 observations. This check also runs
+when you leave `target` unset.
 
 With mgcv 1.9-4, use explicit fold numbers when any fold omits more than one
 row. From mgcv 1.9-5, you can also supply a count such as `sample = 120L`.

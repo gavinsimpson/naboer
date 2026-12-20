@@ -14,6 +14,9 @@
   membership, validation, diagnostics, tibble views and plots. Designs export
   complete `nei` structures for mgcv NCV/QNCV, including optional neighbourhood
   sampling and covariance settings. Export requires at least two folds.
+  Use `target = "gam"` in `as_nei()` or `validate_nei()` to score more
+  folds than observations. By default both functions check the number of
+  folds that `bam()` would score after sampling.
   Sampling by count for nonsingleton omissions requires mgcv 1.9-5 or later.
   Fold objects store row indices and design metadata. Supply the observations
   separately for modelling, buffering, plotting locations or times, and rsample
