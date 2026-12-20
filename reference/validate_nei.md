@@ -1,9 +1,7 @@
 # Validate a packed mgcv neighbourhood structure
 
-On mgcv versions before 1.9-7, the order of the folds can affect
-standard errors. If each observation is assessed once in a fold of its
-own, list the folds in observation order. Omit `sample` when using all
-folds.
+If each observation is assessed once in a fold of its own, list the
+folds in observation order. Omit `sample` when using all folds.
 [`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
 makes these adjustments when exporting a fold object. This function
 checks an existing list without changing it.
@@ -11,7 +9,7 @@ checks an existing list without changing it.
 ## Usage
 
 ``` r
-validate_nei(x, n)
+validate_nei(x, n, target = NULL)
 ```
 
 ## Arguments
@@ -22,7 +20,14 @@ validate_nei(x, n)
 
 - n:
 
-  Number of observations; required for checking upper bounds.
+  Number of observations used to fit the model.
+
+- target:
+
+  The default (`NULL`) and `"bam"` both limit the number of folds scored
+  after sampling to the number of observations. Set `target = "gam"` to
+  score more folds with `gam()`. Omit `sample` in that case. The
+  returned list does not record the target.
 
 ## Value
 

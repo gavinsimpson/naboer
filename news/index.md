@@ -20,10 +20,17 @@
   membership, validation, diagnostics, tibble views and plots. Designs
   export complete `nei` structures for mgcv NCV/QNCV, including optional
   neighbourhood sampling and covariance settings. Export requires at
-  least two folds. Sampling by count for nonsingleton omissions requires
-  mgcv 1.9-5 or later. Fold objects store row indices and design
-  metadata. Supply the observations separately for modelling, buffering,
-  plotting locations or times, and rsample export.
+  least two folds. Use `target = "gam"` in
+  [`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
+  or
+  [`validate_nei()`](https://gavinsimpson.github.io/naboer/reference/validate_nei.md)
+  to score more folds than observations. By default both functions check
+  the number of folds that
+  [`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html) would score after
+  sampling. Sampling by count for nonsingleton omissions requires mgcv
+  1.9-5 or later. Fold objects store row indices and design metadata.
+  Supply the observations separately for modelling, buffering, plotting
+  locations or times, and rsample export.
 - Added spatial, temporal and spatiotemporal neighbourhoods and block
   designs, asymmetric elapsed/calendar/count windows, buffers and
   rolling-origin forecasts across multiple series and independent
@@ -82,11 +89,11 @@
 - Allow for rounding at positive phylogenetic distance and cluster
   height cut-offs. A cut-off of zero still requires an exact match.
   Recheck the order of tree edges before calculating distances.
-- On affected mgcv releases, export complete focal designs in
-  observation order for covariance calculations. Preserve which folds
-  are sampled and omit the sampling field when all folds are selected.
-  Reject explicit jackknife covariance for unsupported assessment
-  layouts on those releases.
+- Export complete focal designs in observation order to protect
+  covariance estimates and QNCV fits. Preserve which folds are sampled
+  and omit the sampling field when all folds are selected. Require each
+  observation to have its own assessment fold when requesting raw
+  jackknife covariance.
   [`validate_nei()`](https://gavinsimpson.github.io/naboer/reference/validate_nei.md)
   now also flags complete focal folds in the wrong order and explicit
   samples of all folds in lists supplied directly.

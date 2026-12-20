@@ -318,12 +318,43 @@ than once get more weight.</p>
 at least two folds to fit with mgcv. For a single fold, use the row
 numbers to fit and score the model yourself.</p>
 <div class="section level3">
+<h3 id="fold-order-and-smoothness">Fold order and smoothness<a class="anchor" aria-label="anchor" href="#fold-order-and-smoothness"></a>
+</h3>
+<p>When each observation is assessed once in a fold of its own,
+<code><a href="../reference/as_nei.html">as_nei()</a></code> puts the folds in data row order and updates any
+sample indices. In mgcv 1.9-5, changing the order can change the
+standard errors. The development version we tested (SVN r8687) fixed
+that problem. A separate issue can still change the smoothness chosen by
+QNCV in a Gaussian location-scale model (<code><a href="https://rdrr.io/pkg/mgcv/man/gaulss.html" class="external-link">gaulss()</a></code>) when
+<code>gamma</code> differs from 1.</p>
+<p>For grouped, partial or repeated assessments, <code><a href="../reference/as_nei.html">as_nei()</a></code>
+keeps the supplied fold order. If you use <code><a href="https://rdrr.io/pkg/mgcv/man/gaulss.html" class="external-link">gaulss()</a></code> with one
+of these designs, check that reordering whole folds leaves the score and
+fitted model unchanged. We also found problems with offsets and models
+with one smoothing parameter in <code><a href="https://rdrr.io/pkg/mgcv/man/gaulss.html" class="external-link">gaulss()</a></code>. For a Tweedie
+model using <code><a href="https://rdrr.io/pkg/mgcv/man/Tweedie.html" class="external-link">tw()</a></code>, NCV failed with <code>gamma = 1.2</code>.
+These examples depend on the model and the version of mgcv. Checking the
+fold indices alone cannot detect them.</p>
+</div>
+<div class="section level3">
 <h3 id="sample-folds-in-bam">Sample folds in bam<a class="anchor" aria-label="anchor" href="#sample-folds-in-bam"></a>
 </h3>
 <p><code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code> supports NCV with <code>discrete = TRUE</code>. To
 choose smoothness with a sample of folds, keep the full design and pass
 <code>sample</code> to <code><a href="../reference/as_nei.html">as_nei()</a></code>. The <a href="performance.html#fitting-with-sampled-neighbourhoods">Mauna Loa
 example</a> fits a trend and seasonal cycle using this approach.</p>
+<p>Some versions of <code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code> reserve space for only one
+residual per observation. By default, <code><a href="../reference/as_nei.html">as_nei()</a></code> and
+<code><a href="../reference/validate_nei.html">validate_nei()</a></code> stop if <code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code> would score more
+folds than there are observations. The check counts folds after
+sampling. For example, five-fold cross-validation repeated ten times
+gives 50 folds, even though each row is assessed ten times.</p>
+<p>If you have more folds than rows, either select a sample for
+<code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code> or use <code>as_nei(folds, target = "gam")</code> to
+score all folds with <code><a href="https://rdrr.io/pkg/mgcv/man/gam.html" class="external-link">gam()</a></code>. Keep that list for
+<code><a href="https://rdrr.io/pkg/mgcv/man/gam.html" class="external-link">gam()</a></code> only. Build folds on the rows you will fit and use
+<code>na.action = na.fail</code> so missing values cannot silently
+change the number or order of rows.</p>
 </div>
 <div class="section level3">
 <h3 id="covariance-and-standard-errors">Covariance and standard errors<a class="anchor" aria-label="anchor" href="#covariance-and-standard-errors"></a>
@@ -350,20 +381,19 @@ errors.</p>
 <span><span class="co">#&gt;   assessed omitted</span></span>
 <span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>        2       1</span></span></code></pre></div>
-<p>On affected mgcv releases, <code><a href="../reference/as_nei.html">as_nei()</a></code> puts folds in data
-row order for covariance calculations when each observation has exactly
-one fold assessing it alone. It also translates any explicit sample
-numbers to that order. On those releases, requesting raw jackknife
-covariance with <code>jackknife = TRUE</code> requires this assessment
-layout.</p>
+<p>To request raw jackknife covariance in <code><a href="https://rdrr.io/pkg/mgcv/man/gam.html" class="external-link">gam()</a></code> with
+<code>jackknife = TRUE</code>, assess each observation once in a fold
+that scores it alone. The fold can still omit neighbours.</p>
 <p>In mgcv 1.9-5, the default dependence-adjusted covariance in
 <code><a href="https://rdrr.io/pkg/mgcv/man/gam.html" class="external-link">gam()</a></code> can count a model offset twice. Use
 <code>as_nei(folds, jackknife = FALSE)</code> if standard Bayesian
-covariance is appropriate for your model. For discrete
-<code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code> in that release, check that prediction standard
-errors are finite and that the covariance matrix has no substantially
-negative eigenvalues. A sample of one fold can also trigger a warning
-about taking a maximum over an empty set.</p>
+covariance is appropriate for your model. This setting has no effect on
+<code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code>.</p>
+<p>In discrete <code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code>, even reciprocal neighbourhoods can
+give a covariance matrix with negative eigenvalues and missing
+prediction standard errors. The <a href="performance.html#fitting-with-sampled-neighbourhoods">Mauna Loa
+example</a> shows how to check both. In mgcv 1.9-5 a sample of one fold
+can also trigger a warning about taking a maximum over an empty set.</p>
 <p><code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code> applies NCV to a penalised linear approximation of
 the model. An exact non-Gaussian refit uses the full loss function. The
 implementation in <code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code> is designed for small

@@ -270,6 +270,30 @@ Without an explicit `id`, `as_nei(folds, data = x)` checks only the row
 count. You need at least two folds to fit with mgcv. For a single fold,
 use the row numbers to fit and score the model yourself.
 
+### Fold order and smoothness
+
+When each observation is assessed once in a fold of its own,
+[`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
+puts the folds in data row order and updates any sample indices. In mgcv
+1.9-5, changing the order can change the standard errors. The
+development version we tested (SVN r8687) fixed that problem. A separate
+issue can still change the smoothness chosen by QNCV in a Gaussian
+location-scale model
+([`gaulss()`](https://rdrr.io/pkg/mgcv/man/gaulss.html)) when `gamma`
+differs from 1.
+
+For grouped, partial or repeated assessments,
+[`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
+keeps the supplied fold order. If you use
+[`gaulss()`](https://rdrr.io/pkg/mgcv/man/gaulss.html) with one of these
+designs, check that reordering whole folds leaves the score and fitted
+model unchanged. We also found problems with offsets and models with one
+smoothing parameter in
+[`gaulss()`](https://rdrr.io/pkg/mgcv/man/gaulss.html). For a Tweedie
+model using [`tw()`](https://rdrr.io/pkg/mgcv/man/Tweedie.html), NCV
+failed with `gamma = 1.2`. These examples depend on the model and the
+version of mgcv. Checking the fold indices alone cannot detect them.
+
 ### Sample folds in bam
 
 [`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html) supports NCV with
@@ -279,6 +303,24 @@ full design and pass `sample` to
 The [Mauna Loa
 example](https://gavinsimpson.github.io/naboer/articles/performance.html#fitting-with-sampled-neighbourhoods)
 fits a trend and seasonal cycle using this approach.
+
+Some versions of [`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html)
+reserve space for only one residual per observation. By default,
+[`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
+and
+[`validate_nei()`](https://gavinsimpson.github.io/naboer/reference/validate_nei.md)
+stop if [`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html) would score
+more folds than there are observations. The check counts folds after
+sampling. For example, five-fold cross-validation repeated ten times
+gives 50 folds, even though each row is assessed ten times.
+
+If you have more folds than rows, either select a sample for
+[`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html) or use
+`as_nei(folds, target = "gam")` to score all folds with
+[`gam()`](https://rdrr.io/pkg/mgcv/man/gam.html). Keep that list for
+[`gam()`](https://rdrr.io/pkg/mgcv/man/gam.html) only. Build folds on
+the rows you will fit and use `na.action = na.fail` so missing values
+cannot silently change the number or order of rows.
 
 ### Covariance and standard errors
 
@@ -307,22 +349,23 @@ check_reciprocity(neighbourhoods(dates, index = day, temporal = temporal_window(
 #> 1        2       1
 ```
 
-On affected mgcv releases,
-[`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
-puts folds in data row order for covariance calculations when each
-observation has exactly one fold assessing it alone. It also translates
-any explicit sample numbers to that order. On those releases, requesting
-raw jackknife covariance with `jackknife = TRUE` requires this
-assessment layout.
+To request raw jackknife covariance in
+[`gam()`](https://rdrr.io/pkg/mgcv/man/gam.html) with
+`jackknife = TRUE`, assess each observation once in a fold that scores
+it alone. The fold can still omit neighbours.
 
 In mgcv 1.9-5, the default dependence-adjusted covariance in
 [`gam()`](https://rdrr.io/pkg/mgcv/man/gam.html) can count a model
 offset twice. Use `as_nei(folds, jackknife = FALSE)` if standard
-Bayesian covariance is appropriate for your model. For discrete
-[`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html) in that release, check
-that prediction standard errors are finite and that the covariance
-matrix has no substantially negative eigenvalues. A sample of one fold
-can also trigger a warning about taking a maximum over an empty set.
+Bayesian covariance is appropriate for your model. This setting has no
+effect on [`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html).
+
+In discrete [`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html), even
+reciprocal neighbourhoods can give a covariance matrix with negative
+eigenvalues and missing prediction standard errors. The [Mauna Loa
+example](https://gavinsimpson.github.io/naboer/articles/performance.html#fitting-with-sampled-neighbourhoods)
+shows how to check both. In mgcv 1.9-5 a sample of one fold can also
+trigger a warning about taking a maximum over an empty set.
 
 [`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html) applies NCV to a
 penalised linear approximation of the model. An exact non-Gaussian refit

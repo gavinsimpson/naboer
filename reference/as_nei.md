@@ -19,7 +19,8 @@ as_nei(
   sample = NULL,
   jackknife = NULL,
   max_bytes = getOption("naboer.max_bytes", 1024^3),
-  data = NULL
+  data = NULL,
+  target = NULL
 )
 ```
 
@@ -31,28 +32,34 @@ as_nei(
 
 - sample:
 
-  Optional bam sampling specification: one positive count, or a vector
-  of input fold numbers. A length-one value always means a count.
+  For `bam()`, give a positive count or a vector of input fold numbers.
+  A single number always means a count.
 
 - jackknife:
 
-  Optional logical gam covariance setting. `NULL` preserves mgcv's
-  default by omitting the field. On versions that require focal folds in
-  observation order, `TRUE` requires exactly one singleton assessment
-  fold per observation.
+  Covariance setting for `gam()`. Leave it at `NULL` to use mgcv's
+  default. To request raw jackknife covariance with `TRUE`, each
+  observation must be assessed once, in a fold that scores it alone.
 
 - max_bytes:
 
-  Maximum estimated packed output size in bytes; defaults to option
+  Maximum estimated packed output size in bytes. Defaults to option
   `naboer.max_bytes`, or 1 GiB. Use `Inf` to disable the memory guard.
 
 - data:
 
   Optional modelling data. If the folds specify `id` and that column is
   present, check the ordered IDs. Otherwise check only the number of
-  rows. Supply the data in the observation order used to build the
-  folds. For cubbles, use the unfolded observations returned by
+  rows. Supply the data in the order used to build the folds. For
+  cubbles, use the unfolded observations returned by
   [`fold_data()`](https://gavinsimpson.github.io/naboer/reference/fold_data.md).
+
+- target:
+
+  The default (`NULL`) and `"bam"` both limit the number of folds scored
+  after sampling to the number of observations. Set `target = "gam"` to
+  score more folds with `gam()`. Omit `sample` in that case. The
+  returned list does not record the target.
 
 ## Value
 
@@ -60,9 +67,14 @@ A plain list with `a`, `ma`, `d`, `md`, and optional settings.
 
 ## Details
 
-Before mgcv 1.9-7, when each row has a fold of its own, export puts the
-folds in observation order for covariance calculations. It updates the
-sample numbers to match and omits `sample` if you select all folds.
+When each observation is assessed once in a fold of its own, export puts
+the folds in observation order and updates any sample indices. On some
+mgcv versions the order can affect standard errors or the smoothness
+chosen by QNCV in a location-scale model. Export preserves the order of
+grouped, partial and repeated assessments.
+
+If you select every fold, export omits `sample`. This avoids asking
+`bam()` to reshuffle the folds when it already has the full set.
 
 With mgcv 1.9-4, supply at least two explicit fold numbers to sample
 when a fold leaves out several rows. From 1.9-5 you can also give the
@@ -74,13 +86,16 @@ own, neighbours are reciprocal and residual correlation beyond the
 neighbourhood is negligible. Use
 [`check_reciprocity()`](https://gavinsimpson.github.io/naboer/reference/check_reciprocity.md)
 to check pairs. One-way neighbours can still be useful for choosing
-smoothness. In `gam()`, `jackknife = FALSE` selects standard Bayesian
-covariance, which does not account for residual dependence. With mgcv
-1.9-5 the default adjustment can count an offset twice. In discrete
-`bam()`, check that prediction standard errors are finite and the
-covariance matrix has no substantially negative eigenvalues. Sampling
-just one fold can give a warning when mgcv takes the maximum of an empty
-vector.
+smoothness.
+
+In `gam()`, `jackknife = FALSE` selects standard Bayesian covariance,
+which does not account for residual dependence. With mgcv 1.9-5 the
+default adjustment can count an offset twice. The jackknife setting has
+no effect on `bam()`. Even with reciprocal neighbours, check that
+prediction standard errors from discrete `bam()` are finite and the
+covariance matrix has no substantially negative eigenvalues. With mgcv
+1.9-5 sampling just one fold can also give a warning about the maximum
+of an empty vector.
 
 ## Examples
 
@@ -107,5 +122,36 @@ as_nei(f, data = x)
 #> 
 #> $md
 #> [1] 1 2 3 4 5 6
+#> 
+
+repeated <- custom_folds(x, as.list(rep(1:6, 2)))
+as_nei(repeated, target = "gam")
+#> $a
+#>  [1] 1 2 3 4 5 6 1 2 3 4 5 6
+#> 
+#> $ma
+#>  [1]  1  2  3  4  5  6  7  8  9 10 11 12
+#> 
+#> $d
+#>  [1] 1 2 3 4 5 6 1 2 3 4 5 6
+#> 
+#> $md
+#>  [1]  1  2  3  4  5  6  7  8  9 10 11 12
+#> 
+as_nei(repeated, target = "bam", sample = c(1L, 3L, 8L))
+#> $a
+#>  [1] 1 2 3 4 5 6 1 2 3 4 5 6
+#> 
+#> $ma
+#>  [1]  1  2  3  4  5  6  7  8  9 10 11 12
+#> 
+#> $d
+#>  [1] 1 2 3 4 5 6 1 2 3 4 5 6
+#> 
+#> $md
+#>  [1]  1  2  3  4  5  6  7  8  9 10 11 12
+#> 
+#> $sample
+#> [1] 1 3 8
 #> 
 ```

@@ -197,7 +197,7 @@ changed with the `naboer.max_bytes` option or for one call with
 
 ``` r
 
-co2_nei <- as_nei(co2_folds, data = co2_monthly,
+co2_nei <- as_nei(co2_folds, data = co2_monthly, target = "bam",
   sample = sampled_folds, max_bytes = 100 * 1024^2
 )
 lengths(co2_nei)
@@ -210,7 +210,10 @@ vector `d` still lists all 468 target months, and the omission vector
 `a` has 3,264 entries because each month is omitted in several folds.
 The vectors `ma` and `md` mark the ends of all 468 folds.
 [`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html) needs the complete
-`nei` structure even when it scores only a sample.
+`nei` structure even when it scores only a sample. The check for
+[`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html) compares the 120 folds
+to score with the 468 observations. This check also runs when you leave
+`target` unset.
 
 With mgcv 1.9-4, use explicit fold numbers when any fold omits more than
 one row. From mgcv 1.9-5, you can also supply a count such as
@@ -241,6 +244,24 @@ co2_fit <- bam(
   method = "NCV", nei = co2_nei, discrete = TRUE, na.action = na.fail
 )
 ```
+
+Before using the standard errors, check that they are finite and look at
+the smallest eigenvalue of the coefficient covariance matrix. A tiny
+negative value relative to the largest eigenvalue can arise from
+rounding. If the smallest value is clearly negative, or any standard
+errors are missing or infinite, avoid using the resulting intervals.
+
+``` r
+
+se <- predict(co2_fit, se.fit = TRUE)$se.fit
+all(is.finite(se))
+#> [1] TRUE
+range(eigen(vcov(co2_fit), symmetric = TRUE, only.values = TRUE)$values)
+#> [1] 0.0001863425 0.0904253007
+```
+
+This model has few coefficients. Computing all the eigenvalues can be
+expensive for a model with many coefficients.
 
 Use gratia’s
 [`add_fitted()`](https://gavinsimpson.github.io/gratia/reference/add_fitted.html)
