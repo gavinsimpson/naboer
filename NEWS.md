@@ -71,8 +71,8 @@
   order of tree edges before calculating distances.
 * On affected mgcv releases, export complete focal designs in observation order
   for covariance calculations. Preserve which folds are sampled and omit the
-  sampling field when all folds are selected. Reject explicit jackknife
-  covariance for unsupported assessment layouts on those releases.
+  sampling field when all folds are selected. Require each observation to
+  have its own assessment fold when requesting raw jackknife covariance.
   `validate_nei()` now also flags complete focal folds in the wrong order
   and explicit samples of all folds in lists supplied directly.
 * Preserve geometry type and coordinate precision when reusing spatial

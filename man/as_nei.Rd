@@ -18,10 +18,9 @@ as_nei(
 \item{sample}{Optional bam sampling specification: one positive count, or a
 vector of input fold numbers. A length-one value always means a count.}
 
-\item{jackknife}{Optional logical gam covariance setting. \code{NULL} preserves
-mgcv's default by omitting the field. On versions that require focal folds
-in observation order, \code{TRUE} requires exactly one singleton assessment fold
-per observation.}
+\item{jackknife}{Covariance setting for \code{gam()}. Leave it at \code{NULL} to use
+mgcv's default. To request raw jackknife covariance with \code{TRUE}, each
+observation must be assessed once, in a fold that scores it alone.}
 
 \item{max_bytes}{Maximum estimated packed output size in bytes; defaults to
 option \code{naboer.max_bytes}, or 1 GiB. Use \code{Inf} to disable the memory guard.}

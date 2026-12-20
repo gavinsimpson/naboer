@@ -261,28 +261,27 @@ test_that("direct nei lists must use safe fold order and sampling on affected mg
   expect_invisible(validate_nei(c(plain, list(sample = 5)), 5))
 })
 
-test_that("explicit jackknife requires complete focal assessment on affected mgcv", {
+test_that("explicit jackknife requires one assessment per row regardless of fold ordering rules", {
   data <- tibble::tibble(y = 1:5)
   block <- custom_folds(data, list(1:2, 3:5))
   partial <- custom_folds(data, list(1L, 4L))
   repeated <- custom_folds(data, as.list(c(1L, 2L, 3L, 4L, 4L)))
-  version <- package_version("1.9-5")
-  testthat::local_mocked_bindings(nei_mgcv_version = function() version)
+  testthat::local_mocked_bindings(nei_needs_covariance_workaround = function(version) FALSE)
 
   for (folds in list(block, partial, repeated)) {
     expect_error(as_nei(folds, jackknife = TRUE), "one singleton assessment fold",
       class = "naboer_error_compatibility"
     )
     expect_false(as_nei(folds, jackknife = FALSE)$jackknife)
-    expect_null(as_nei(folds)$jackknife)
+    packed <- as_nei(folds)
+    expect_null(packed$jackknife)
+    packed$jackknife <- TRUE
+    expect_error(validate_nei(packed, 5L), "one singleton assessment fold",
+      class = "naboer_error_compatibility"
+    )
   }
-  packed <- as_nei(block)
-  packed$jackknife <- TRUE
-  expect_error(validate_nei(packed, 5L), "one singleton assessment fold")
-
-  version <- package_version("1.9-7")
-  expect_identical(as_nei(block, jackknife = TRUE), packed)
-  expect_invisible(validate_nei(packed, 5L))
+  buffered <- custom_folds(data, as.list(1:5), list(1:2, 1:3, 2:4, 3:5, 4:5))
+  expect_true(as_nei(buffered, jackknife = TRUE)$jackknife)
 })
 
 test_that("group balance breaks ties only and random allocation can vary", {

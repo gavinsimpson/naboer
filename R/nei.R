@@ -27,10 +27,9 @@
 #' @param x A `naboer_folds` object.
 #' @param sample Optional bam sampling specification: one positive count, or a
 #'   vector of input fold numbers. A length-one value always means a count.
-#' @param jackknife Optional logical gam covariance setting. `NULL` preserves
-#'   mgcv's default by omitting the field. On versions that require focal folds
-#'   in observation order, `TRUE` requires exactly one singleton assessment fold
-#'   per observation.
+#' @param jackknife Covariance setting for `gam()`. Leave it at `NULL` to use
+#'   mgcv's default. To request raw jackknife covariance with `TRUE`, each
+#'   observation must be assessed once, in a fold that scores it alone.
 #' @param max_bytes Maximum estimated packed output size in bytes; defaults to
 #'   option `naboer.max_bytes`, or 1 GiB. Use `Inf` to disable the memory guard.
 #' @param data Optional modelling data. If the folds specify `id` and that
@@ -137,9 +136,9 @@ validate_nei_version <- function(x, n, version, membership_checked = FALSE) {
   }
   if (!is.null(x$jackknife) && (!is.logical(x$jackknife) || length(x$jackknife) != 1L || is.na(x$jackknife))) abort_naboer("Invalid jackknife setting.")
   needs_covariance_workaround <- nei_needs_covariance_workaround(version)
-  if (needs_covariance_workaround) {
+  if (needs_covariance_workaround || isTRUE(x$jackknife)) {
     complete <- nei_complete_focal(x$d, x$md, n)
-    if (complete && !all(x$d == seq_len(n))) {
+    if (needs_covariance_workaround && complete && !all(x$d == seq_len(n))) {
       abort_naboer(paste0(
         "With this version of mgcv, arrange the folds in observation order. ",
         "Export the original fold object with as_nei() to reorder the folds and update the sample indices."
@@ -147,7 +146,7 @@ validate_nei_version <- function(x, n, version, membership_checked = FALSE) {
     }
     if (isTRUE(x$jackknife) && !complete) {
       abort_naboer(paste0(
-        "`jackknife = TRUE` requires one singleton assessment fold per observation with this mgcv integration. ",
+        "`jackknife = TRUE` requires one singleton assessment fold per observation. ",
         "Use `NULL` for mgcv's default or `FALSE` for its standard Bayesian covariance."
       ), "compatibility")
     }
