@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">naboer</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,9 +41,9 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.1.0" id="naboer-010">naboer 0.1.0<a class="anchor" aria-label="anchor" href="#naboer-010"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.1.0.1" id="naboer-0101">naboer 0.1.0.1<a class="anchor" aria-label="anchor" href="#naboer-0101"></a></h2>
 <div class="section level3">
-<h3 id="new-features-0-1-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-1-0"></a></h3>
+<h3 id="new-features-0-1-0-1">New features<a class="anchor" aria-label="anchor" href="#new-features-0-1-0-1"></a></h3>
 <ul><li>Forecast summaries from <code><a href="https://tibble.tidyverse.org/reference/as_tibble.html" class="external-link">as_tibble()</a></code> include the actual origin and domain of each fold.</li>
 <li>Supply <code>id</code> to check the order of observations when reusing folds. <code><a href="../reference/as_nei.html">as_nei()</a></code> checks only the row count if the model data omit the ID column.</li>
 <li>Use <code><a href="../reference/check_reciprocity.html">check_reciprocity()</a></code> to count one-way neighbourhood pairs and see examples before interpreting standard errors.</li>
@@ -54,7 +54,7 @@
 <li>Added optional sf, tsibble and cubble adapters, indexed spatial queries, compressed interval storage, allocation guards and reproducible R benchmarks. Explicit spatial grid anchors remain stable across data subsets, and radius queries consistently use stored coordinates. The approximation study includes large-omission stress tests and independent weighted Gaussian refits.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="user-visible-changes-0-1-0">User visible changes<a class="anchor" aria-label="anchor" href="#user-visible-changes-0-1-0"></a></h3>
+<h3 id="user-visible-changes-0-1-0-1">User visible changes<a class="anchor" aria-label="anchor" href="#user-visible-changes-0-1-0-1"></a></h3>
 <ul><li>A standard installation no longer requires dplyr. Some examples and tests use it when installed.</li>
 <li>Phylogenetic memory checks include internal nodes and temporary tip matrices. Radius searches use only taxa observed in each domain.</li>
 <li>Exporting large designs to mgcv now reuses packed row numbers and expands time intervals in batches.</li>
@@ -64,7 +64,7 @@
 <li>A default installation now includes mgcv for NCV integration, clock for calendar windows, blocks and forecasts, and units for distance specifications.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="bug-fixes-0-1-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-1-0"></a></h3>
+<h3 id="bug-fixes-0-1-0-1">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-1-0-1"></a></h3>
 <ul><li>Reject empty segments and inconsistent sizes in compressed fold indices before they can change exported row numbers.</li>
 <li>Draw assessed observations last on maps, label spatial axes and keep the requested panel order.</li>
 <li>Keep the taxon column, cluster count, window settings and history of buffers in the fold design without retaining the tree or observations.</li>

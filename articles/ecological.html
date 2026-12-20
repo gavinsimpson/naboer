@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">naboer</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -189,7 +189,7 @@ too.</p>
 <span>  data <span class="op">=</span> <span class="va">train</span>, method <span class="op">=</span> <span class="st">"QNCV"</span>, nei <span class="op">=</span> <span class="fu"><a href="../reference/as_nei.html">as_nei</a></span><span class="op">(</span><span class="va">inner</span><span class="op">)</span>, na.action <span class="op">=</span> <span class="va">na.fail</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">test</span><span class="op">$</span><span class="va">uptake</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">test</span><span class="op">)</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 17.39864</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 17.39863</span></span></code></pre></div>
 <p>This gives the mean squared error for one plant. Repeat the whole
 calculation for each outer fold and average the 12 errors to estimate
 performance across plants. Reusing the smoothness chosen on all 12

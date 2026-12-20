@@ -145,7 +145,7 @@ fit <- gam(uptake ~ condition + s(conc, by = condition, k = 5),
   data = train, method = "QNCV", nei = as_nei(inner), na.action = na.fail
 )
 mean((test$uptake - predict(fit, newdata = test))^2)
-#> [1] 17.39864
+#> [1] 17.39863
 ```
 
 This gives the mean squared error for one plant. Repeat the whole
