@@ -62,3 +62,19 @@ temporal_folds(
 ## Value
 
 A `naboer_folds` object.
+
+## Examples
+
+``` r
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+assessment_indices(temporal_folds(x, time_span(2), index = time))
+#> [[1]]
+#> [1] 1 2
+#> 
+#> [[2]]
+#> [1] 3 4
+#> 
+#> [[3]]
+#> [1] 5 6
+#> 
+```

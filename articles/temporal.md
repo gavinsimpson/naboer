@@ -274,17 +274,20 @@ first observation of each series and take no `origin` argument.
 
 ## Assess forecasts using information available at the time
 
-A forecasting fold has a cut-off called the *origin*. Here the model can
-use records through the origin. The gap is the period after the origin
-when no predictions are scored. The horizon is the period immediately
-after the gap when predictions are scored. Later records, including
-those beyond the horizon, are left out of training.
+We have readings up to 4 January. We skip 5 January and score
+predictions for 6 and 7 January. The last day we can use for training is
+the *origin*. The skipped day is the *gap*. The next two days are the
+*horizon*.
 
-Generate the first origin three elapsed days after the first
-observation. Move the origin forward by two days at a time, the default
-step when the horizon is two days. With multiple series in one domain,
-time-based forecasts use a shared origin so neither site’s future
-records enter the fit.
+We want to make forecasts for both sites on the same day. Keep the sites
+in one domain so neither can supply later observations. Setting
+`.by = site` would leave later readings from the other site in the
+training data.
+
+Starting on 1 January, three elapsed days takes us to 4 January. A count
+of three daily readings would stop on 3 January and requires a single
+series per domain. Move the origin forward two days at a time, the
+default step for this horizon.
 
 ``` r
 
@@ -354,6 +357,22 @@ leaves records from other sites available for fitting, including their
 later records. If the same cut-off should apply to both sites, keep them
 in one domain as above.
 
+Compare the latest training date in the first fold of each design. Use
+separate schedules only if you would really have those later
+observations when making a prediction.
+
+``` r
+
+separate <- forecast_folds(x, index = date, key = site, .by = site,
+  initial = time_span(3, "days"), gap = time_span(1, "days"),
+  horizon = time_span(2, "days")
+)
+last_training_date <- function(f) max(x$date[analysis_indices(f, 1)[[1]]])
+c(shared = last_training_date(forecast), separate = last_training_date(separate))
+#>       shared     separate 
+#> "2024-01-04" "2024-01-12"
+```
+
 ### Refit models at forecast origins
 
 Use the `nottem` series to forecast monthly mean air temperatures at
@@ -406,7 +425,9 @@ forecast_rmse <- function(training, assessment) {
 
 Refit the GAM separately for each forecast origin. Each row of the
 result summarises forecast errors, in degrees Fahrenheit, over the
-following year.
+following year. Use the dates in the folds to label the scores. The
+function sorts supplied origins and skips empty windows when it
+generates a schedule.
 
 ``` r
 
@@ -416,13 +437,15 @@ rmse <- vapply(seq_along(training_rows), function(i) {
     nottingham[assessment_rows[[i]], ]
   )
 }, numeric(1))
-tibble(origin = cutoffs, rmse_f = rmse)
-#> # A tibble: 3 × 2
-#>   origin     rmse_f
-#>   <date>      <dbl>
-#> 1 1929-12-31   1.63
-#> 2 1931-12-31   1.87
-#> 3 1933-12-31   2.71
+scores <- as_tibble(nottingham_folds)[c("fold", "domain", "origin")]
+scores$rmse_f <- rmse
+scores
+#> # A tibble: 3 × 4
+#>   fold  domain origin     rmse_f
+#>   <chr>  <int> <date>      <dbl>
+#> 1 1          1 1929-12-31   1.63
+#> 2 2          1 1931-12-31   1.87
+#> 3 3          1 1933-12-31   2.71
 ```
 
 When forecasting with other predictors, use only information available

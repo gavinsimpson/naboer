@@ -70,15 +70,15 @@ Omission defaults to assessment.</p></dd>
 
 
 <dt id="arg--by">.by<a class="anchor" aria-label="anchor" href="#arg--by"></a></dt>
-<dd><p>Tidy selection of independent domain columns. These constrain
-generated dependence queries and qualify group/block identities. Custom
-indices and existing omissions are retained as supplied; V-fold allocation
-can combine whole blocks from several domains in one fold.</p></dd>
+<dd><p>Select columns that limit searches for neighbours and define
+group names. If two networks both have a station called A, <code>.by = network</code>
+treats them as different stations. A fold can still include stations
+from both networks. Custom row numbers are used as supplied.</p></dd>
 
 
 <dt id="arg-id">id<a class="anchor" aria-label="anchor" href="#arg-id"></a></dt>
-<dd><p>Optional tidy selection of a unique observation identifier to
-record as column metadata.</p></dd>
+<dd><p>Select a unique identifier to check the order of observations
+when you reuse the folds. See <code><a href="fold_data.html">fold_data()</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -1,8 +1,8 @@
-# Dependence-aware cross-validation neighbourhoods
+# Cross-validation for related observations
 
-Construct folds with separate assessment and omission membership,
-inspect their dependence structure, and export neighbourhoods for mgcv
-NCV/QNCV. See
+Build cross-validation folds for observations that are close in time,
+space or relatedness. Inspect one fold, then use it with mgcv or
+rsample. See
 [`neighbourhoods()`](https://gavinsimpson.github.io/naboer/reference/neighbourhoods.md),
 [`custom_folds()`](https://gavinsimpson.github.io/naboer/reference/custom_folds.md)
 and

@@ -3,18 +3,31 @@
 [![R-CMD-check](https://github.com/gavinsimpson/naboer/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/gavinsimpson/naboer/actions/workflows/R-CMD-check.yaml)
 [![Coverage](https://codecov.io/gh/gavinsimpson/naboer/branch/main/graph/badge.svg)](https://app.codecov.io/gh/gavinsimpson/naboer)
 
-naboer constructs dependence-aware cross-validation designs for
-ecological and environmental data. It distinguishes observations
-**assessed** by a fold from observations **omitted** during fitting,
-including dependence buffers. Export these designs to `mgcv` for
-NCV/QNCV smoothness selection, or to `rsample` for explicit resampling
-workflows.
+Suppose you want to predict a missing soil moisture reading. If nearby
+days have very similar readings, you might leave them out of the fit
+too. You still score the prediction for the missing day alone.
 
-This is the 0.1.0 release candidate, pending release approval.
-`tools/RELEASE.md` records completed validation and remaining release
-gates. It has not been tagged or submitted to CRAN.
+**naboer** helps you choose which observations to leave out and which
+predictions to score. Use these choices to select smoothness with `mgcv`
+or refit models with `rsample`.
+
+Start with the [Lake Huron
+example](https://gavinsimpson.github.io/naboer/articles/naboer.html) or
+[see the folds in
+pictures](https://gavinsimpson.github.io/naboer/articles/fold-designs.html).
+
+## Installation
+
+With R 4.4 or later and the `pak` package installed, run
+`pak::pak("gavinsimpson/naboer")` to install the source from GitHub.
 
 ## Temporal neighbourhoods
+
+These invented readings show how to specify a time window. Each fold
+scores one reading. To predict the third reading at the north site we
+leave out readings 1 to 5 there. All the south readings stay in the fit.
+If both sites respond to the same weather, use `within = "domain"` to
+leave out these times at both sites.
 
 ``` r
 
@@ -45,13 +58,23 @@ Keep the observation table separately from the fold object. For model
 fitting, use the same observations in the same row order as the folds.
 If you supply `data` to
 [`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md),
-it checks the row count.
+it checks the row count. To check row order too, select a unique `id`
+column when building the folds and include it in `data`.
 
-Numeric time indices are seconds. For dates, use `Date`/`POSIXct` with
-elapsed or calendar spans. `time_span(1, "months", "calendar")` follows
-the calendar; `time_span(3, "observations")` counts rows within an
-ordered series. Tsibble keys/index and cubble metadata are inferred
-automatically.
+Numeric time indices measure seconds. For dates, use `Date` or
+`POSIXct`. A span of `time_span(1, "months", "calendar")` follows the
+calendar. Use `time_span(3, "observations")` to count three rows within
+a series. naboer reads the key and index from a tsibble or cubble.
+
+## Choose a prediction task
+
+| Task | Functions |
+|----|----|
+| Predict a missing reading without using nearby readings | [`neighbourhoods()`](https://gavinsimpson.github.io/naboer/reference/neighbourhoods.md), [`buffer_folds()`](https://gavinsimpson.github.io/naboer/reference/buffer_folds.md) |
+| Predict at new places or during new periods | [`spatial_folds()`](https://gavinsimpson.github.io/naboer/reference/spatial_folds.md), [`temporal_folds()`](https://gavinsimpson.github.io/naboer/reference/temporal_folds.md), [`spatiotemporal_folds()`](https://gavinsimpson.github.io/naboer/reference/spatiotemporal_folds.md) |
+| Forecast from a given date | [`forecast_folds()`](https://gavinsimpson.github.io/naboer/reference/forecast_folds.md) |
+| Predict for new groups, environments or taxa | [`group_folds()`](https://gavinsimpson.github.io/naboer/reference/group_folds.md), [`environmental_folds()`](https://gavinsimpson.github.io/naboer/reference/environmental_folds.md), [`phylogenetic_folds()`](https://gavinsimpson.github.io/naboer/reference/phylogenetic_folds.md) |
+| Use your own splits | [`custom_folds()`](https://gavinsimpson.github.io/naboer/reference/custom_folds.md), [`from_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md) |
 
 ## Space and time together
 
@@ -88,51 +111,41 @@ space_time <- observations |>
 Use `fold_data(space_time, observations)` to unfold the cubble into the
 row order used by the folds for modelling.
 
-Supply both window arguments and explicitly choose
-`combine = "intersection"` or `"union"` for spatiotemporal
-neighbourhoods. Keys identify stations or series; `.by` defines
-independent domains. Multiple temporal series require `within = "key"`
-or `within = "domain"`. Neither keys nor `group_by()` silently declare
-independence. For forecasting, use shared elapsed/calendar cutoffs
-across dependent series. Count-based horizons require one series per
-explicitly independent domain.
+Choose `"intersection"` to leave out observations close in both time and
+space. With `"union"`, either condition is enough. Use `key` to identify
+sites and `.by` to limit searches to the same group. For forecasts
+across related sites, use a shared cut-off so later records at another
+site cannot enter the fit.
 
-## Choose a prediction task
+## Inspect a few folds first
 
-| Task | Constructors |
-|----|----|
-| Predict observations beyond local dependence | [`neighbourhoods()`](https://gavinsimpson.github.io/naboer/reference/neighbourhoods.md), [`buffer_folds()`](https://gavinsimpson.github.io/naboer/reference/buffer_folds.md) |
-| Predict new places or periods | [`spatial_folds()`](https://gavinsimpson.github.io/naboer/reference/spatial_folds.md), [`temporal_folds()`](https://gavinsimpson.github.io/naboer/reference/temporal_folds.md), [`spatiotemporal_folds()`](https://gavinsimpson.github.io/naboer/reference/spatiotemporal_folds.md) |
-| Forecast using only information available at an origin | [`forecast_folds()`](https://gavinsimpson.github.io/naboer/reference/forecast_folds.md) |
-| Predict new groups, environments or taxa | [`group_folds()`](https://gavinsimpson.github.io/naboer/reference/group_folds.md), [`environmental_folds()`](https://gavinsimpson.github.io/naboer/reference/environmental_folds.md), [`phylogenetic_folds()`](https://gavinsimpson.github.io/naboer/reference/phylogenetic_folds.md) |
-| Supply a custom or external design | [`custom_folds()`](https://gavinsimpson.github.io/naboer/reference/custom_folds.md), [`from_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md) |
-
-Inspect with [`summary()`](https://rdrr.io/r/base/summary.html),
+Use [`summary()`](https://rdrr.io/r/base/summary.html),
 [`tibble::as_tibble()`](https://tibble.tidyverse.org/reference/as_tibble.html)
-and
+or
 [`ggplot2::autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html).
-Supply `data` to `autoplot()` to show locations or times. By default the
-plot shows observation positions. Pass the original observations to
+Supply the observations as `data` to plot locations or times. Pass the
+original observations to
 [`buffer_folds()`](https://gavinsimpson.github.io/naboer/reference/buffer_folds.md)
 and
-[`as_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md).
-Large memberships remain compressed until requested. Export estimates
-packed size and defaults to a 1 GiB limit, controlled by `max_bytes` or
-`naboer.max_bytes`. Million-observation sparse designs are benchmarked;
-wide windows can still require enormous output.
 [`as_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md)
-also guards analysis-complement expansion, which can be much larger than
-`nei` export.
+too.
 
-Prepare complete modelling data before constructing folds. Rebuild the
-design after changing observations or their order. A valid design
-specifies a prediction task; it does not establish NCV approximation
-accuracy or automatically select an appropriate dependence radius.
+A small fold object can take much more memory to export. For example,
+rsample stores nearly every row number for each leave-one-out split.
+Both export functions estimate the space needed for row numbers first.
+The default limit is 1 GiB. Set `max_bytes` for one call or use the
+`naboer.max_bytes` option.
 
-R 4.4 or later is required. A standard installation includes `mgcv` for
-model fitting, `clock` for calendar spans and `units` for distances.
-Install `sf` for spatial neighbourhoods, `cubble` for observations
-stored in a cubble, `tsibble` for indexed time series, `ape` for
-phylogenetic neighbourhoods or `rsample` to import or export resamples.
-Diagnostic plots use `ggplot2`. [Package site and worked
+Prepare complete model data before building folds. Rebuild the design if
+you change observations or their order. Choose the radius for your own
+data and check the [accuracy of the
+approximation](https://gavinsimpson.github.io/naboer/articles/naboer.html#check-the-approximation-for-large-omissions)
+if your folds leave out many observations.
+
+A standard installation includes `mgcv` for model fitting, `clock` for
+calendar spans and `units` for distances. Install `sf` for spatial
+neighbourhoods, `cubble` for observations stored in a cubble, `tsibble`
+for indexed time series, `ape` for phylogenetic neighbourhoods or
+`rsample` to import or export resamples. Diagnostic plots use `ggplot2`.
+[Package site and worked
 examples](https://gavinsimpson.github.io/naboer/).

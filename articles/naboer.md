@@ -1,5 +1,12 @@
 # Assessment, omission and prediction targets
 
+How smooth a curve would you use to estimate the water level in the
+middle of a five-year gap in the record? To mimic that prediction task,
+leave out the year to be predicted and the two years on either side,
+then score the prediction for the middle year.
+
+## Fit a model with mgcv
+
 ``` r
 
 library("naboer")
@@ -13,16 +20,6 @@ if (have_gratia) {
   library("ggplot2")
 }
 ```
-
-naboer builds the `nei` argument that mgcv uses to select smoothness by
-neighbourhood cross-validation (NCV) or its quadratic variant (QNCV).
-
-## Fit a model with mgcv
-
-How smooth a curve would you use to estimate the water level in the
-middle of a five-year gap in the record? To mimic that prediction task,
-leave out the year to be predicted and the two years on either side,
-then score the prediction for the middle year.
 
 R includes annual measurements of Lake Huron water levels from 1875 to
 1972. Use the calendar year as the model predictor and the start of each
@@ -47,7 +44,8 @@ only the neighbours that are available.
 ``` r
 
 lake_folds <- neighbourhoods(lake,
-  index = date, temporal = temporal_window(time_span(2, "years", type = "calendar"))
+  id = year, index = date,
+  temporal = temporal_window(time_span(2, "years", type = "calendar"))
 )
 ```
 
@@ -65,18 +63,28 @@ lake$year[omission_indices(lake_folds, folds = target)[[1]]]
 #> [1] 1923 1924 1925 1926 1927
 ```
 
-The exported indices refer to rows of `lake`, the data used to construct
-the folds. Use that same table to fit the model. If you change the
-observations or their order, rebuild the folds before fitting.
+We score all 98 years. At the ends of the record we have fewer years to
+leave out. To score only complete five-year gaps, restrict the targets
+to 1877 through 1970. That changes the prediction task by excluding the
+years at either end.
+
+Use
+[`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
+to tell mgcv which rows to leave out and which to score. Pass the result
+to [`gam()`](https://rdrr.io/pkg/mgcv/man/gam.html) as `nei` and set
+`method = "NCV"` to choose smoothness by neighbourhood cross-validation.
+The same folds work for its quadratic variant, `method = "QNCV"`.
+
+Keep the rows in the same order when you fit the model. We specified
+`id = year`, so
+[`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
+can check the years against the modelling data. If you change the
+observations, rebuild the folds.
 
 ``` r
 
-lake_nei <- as_nei(lake_folds)
+lake_nei <- as_nei(lake_folds, data = lake)
 ```
-
-Fit water level as a smooth function of year. Supply `nei` and
-`method = "NCV"` to [`gam()`](https://rdrr.io/pkg/mgcv/man/gam.html) to
-choose smoothness using the five-year windows.
 
 ``` r
 
@@ -250,38 +258,17 @@ observations from other domains, including later observations, can
 remain available for fitting. Define domains according to which
 information would actually be available when making the prediction.
 
-## Read the exported indices
+## Use the folds with mgcv
 
-To see how larger omissions are represented, export the original
-two-fold design.
+The [fold
+diagrams](https://gavinsimpson.github.io/naboer/articles/fold-designs.html#what-nei-tells-mgcv)
+show how mgcv reads the row numbers in `nei`. Each time you assess a
+row, its score contributes to the criterion. Rows assessed more than
+once get more weight.
 
-``` r
-
-as_nei(folds)
-#> $a
-#> [1] 2 3 4 5 6 7
-#> 
-#> $ma
-#> [1] 3 6
-#> 
-#> $d
-#> [1] 3 6
-#> 
-#> $md
-#> [1] 1 2
-```
-
-The vector `a` lists the omitted row numbers for each fold in turn, and
-`ma` marks where each fold ends in that vector. Here `ma` is `c(3, 6)`,
-so the first fold uses positions 1 to 3 and the second uses positions 4
-to 6. The pair `d` and `md` works the same way for assessment. If a row
-is assessed in several folds, each assessment contributes to the
-criterion without automatic reweighting.
-
-`as_nei(folds, data = model_data)` checks the row count when you supply
-modelling data. Keep the observations in the order used to build the
-folds. Export for mgcv requires at least two folds. You can inspect a
-single fold in naboer or use its row indices for a separate refit.
+Without an explicit `id`, `as_nei(folds, data = x)` checks only the row
+count. You need at least two folds to fit with mgcv. For a single fold,
+use the row numbers to fit and score the model yourself.
 
 ### Sample folds in bam
 
@@ -300,6 +287,25 @@ observation, reciprocal neighbourhoods, and negligible residual
 correlation outside each neighbourhood. Reciprocity means that whenever
 row `j` is in row `i`’s neighbourhood, row `i` is also in row `j`’s.
 Asymmetric windows can still define a cross-validation score.
+
+Even a month on each side can give one-way pairs. From 30 March a month
+back reaches 29 February. From 29 February a month ahead reaches only 29
+March. Check the actual rows before interpreting the standard errors.
+
+``` r
+
+dates <- data.frame(day = as.Date(c("2024-02-29", "2024-03-30", "2024-05-01")))
+month <- time_span(1, "months", "calendar")
+check_reciprocity(neighbourhoods(dates, index = day, temporal = temporal_window(month)))
+#> $one_way
+#> [1] 1
+#> 
+#> $examples
+#> # A tibble: 1 × 2
+#>   assessed omitted
+#>      <int>   <int>
+#> 1        2       1
+```
 
 On affected mgcv releases,
 [`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
@@ -340,9 +346,18 @@ designs that omit large blocks or much of the future record at each
 forecast origin.
 
 The repository’s benchmark compares both criteria with exact refits. It
-holds the smoothing parameter and the basis for the smooth fixed to
-isolate the effect of the approximation. [Approximation
+tries three smoothing parameters (0.02, 0.2 and 2) on each of three
+simulated datasets. At each value it keeps the basis and penalty fixed
+across refits. The columns `exact_best_sp`, `NCV_best_sp` and
+`QNCV_best_sp` show which of the three values gives the smallest score
+for each method. A finer search could choose a different value.
+[Approximation
 script](https://github.com/gavinsimpson/naboer/blob/main/benchmarks/approximation.R).
+
+With 120 observations, both methods chose the same value as exact refits
+in all 24 Gaussian comparisons (three datasets and eight window sizes).
+For the Poisson models, NCV agreed in 23 of 24 comparisons and QNCV in
+18 of 24.
 
 For 120 observations, seed 20261017 and a smoothing parameter of 0.2,
 relative differences in the Gaussian scores were below `1e-12`. In the

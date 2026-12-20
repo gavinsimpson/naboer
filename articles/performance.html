@@ -73,6 +73,11 @@
 
     
     
+<p>Inspect a few folds first. With one million observations, exporting
+every leave-one-out split to rsample would take about 4 TB just for the
+training row numbers. For a fit with mgcv, scoring a sample of 120 folds
+in <code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code> can save time. You still export the full set of
+neighbours.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://gavinsimpson.github.io/naboer/">"naboer"</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://tibble.tidyverse.org/" class="external-link">"tibble"</a></span><span class="op">)</span></span>
@@ -88,17 +93,16 @@
 <span><span class="kw">if</span> <span class="op">(</span><span class="va">have_gratia</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://gavinsimpson.github.io/gratia/" class="external-link">"gratia"</a></span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
-<p>Fold objects store the observation count and record which rows to
-assess and which to omit from training. The analysis set contains the
-rows available for fitting. <code><a href="../reference/assessment_indices.html">analysis_indices()</a></code> returns that
-set by removing each fold’s omission set from the full set of rows.</p>
-<p>Keep the observation table separately and use it in the same row
-order when fitting with mgcv.
-<code>as_nei(folds, data = model_data)</code> checks the row count if
-you supply modelling data. Pass the original observations to
-<code><a href="../reference/as_rset.html">as_rset()</a></code> or <code><a href="../reference/buffer_folds.html">buffer_folds()</a></code>. With a nested
-cubble, <code>fold_data(folds, cube)</code> unfolds the observations in
-the order used by the fold indices.</p>
+<p>Fold objects keep the row numbers needed for assessment and omission.
+<code><a href="../reference/assessment_indices.html">analysis_indices()</a></code> returns the remaining rows for fitting.
+Keep the original table in the same order and supply it to
+<code><a href="../reference/as_rset.html">as_rset()</a></code> or <code><a href="../reference/buffer_folds.html">buffer_folds()</a></code>. For a nested
+cubble, <code>fold_data(folds, cube)</code> puts the observations in the
+order used by the folds.</p>
+<p>When building folds, use <code>id</code> to name a column that
+uniquely identifies each observation. Then
+<code>as_nei(folds, data = model_data)</code> can check the order of
+those identifiers. Without that column it checks only the row count.</p>
 <p>To save memory, a time window can be stored as start and end
 positions in a shared time ordering. Folds with the same set of
 neighbours can share that set, for example when several observations
@@ -137,7 +141,7 @@ when nearby measurements are also unavailable.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">co2_folds</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/neighbourhoods.html">neighbourhoods</a></span><span class="op">(</span></span>
 <span>  <span class="va">co2_monthly</span>,</span>
-<span>  index <span class="op">=</span> <span class="va">date</span>,</span>
+<span>  id <span class="op">=</span> <span class="va">date</span>, index <span class="op">=</span> <span class="va">date</span>,</span>
 <span>  temporal <span class="op">=</span> <span class="fu"><a href="../reference/temporal_window.html">temporal_window</a></span><span class="op">(</span><span class="fu"><a href="../reference/time_span.html">time_span</a></span><span class="op">(</span><span class="fl">3</span>, <span class="st">"months"</span>, type <span class="op">=</span> <span class="st">"calendar"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Inspect folds at the start, middle and end of the series. Each fold
@@ -180,6 +184,32 @@ row numbers with <code>autoplot(co2_folds, folds = 1)</code>. Add
 <code>data = co2_monthly</code> to plot against dates.</p>
 </div>
 <div class="section level2">
+<h2 id="refit-one-fold-at-a-time">Refit one fold at a time<a class="anchor" aria-label="anchor" href="#refit-one-fold-at-a-time"></a>
+</h2>
+<p>You can refit a model without keeping a copy of every training set.
+Here we fit a trend and a monthly effect three times. Each fit leaves
+out the target month and its neighbours. We keep only the prediction
+error for the target month.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">chosen</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">234</span>, <span class="fl">468</span><span class="op">)</span></span>
+<span><span class="va">errors</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">chosen</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">train</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/assessment_indices.html">analysis_indices</a></span><span class="op">(</span><span class="va">co2_folds</span>, folds <span class="op">=</span> <span class="va">i</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="va">test</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/assessment_indices.html">assessment_indices</a></span><span class="op">(</span><span class="va">co2_folds</span>, folds <span class="op">=</span> <span class="va">i</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">concentration</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">month</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">co2_monthly</span><span class="op">[</span><span class="va">train</span>, <span class="op">]</span><span class="op">)</span></span>
+<span>  <span class="va">predicted</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">co2_monthly</span><span class="op">[</span><span class="va">test</span>, <span class="op">]</span><span class="op">)</span></span>
+<span>  <span class="va">co2_monthly</span><span class="op">$</span><span class="va">concentration</span><span class="op">[</span><span class="va">test</span><span class="op">]</span> <span class="op">-</span> <span class="va">predicted</span></span>
+<span><span class="op">}</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span>fold <span class="op">=</span> <span class="va">chosen</span>, error_ppm <span class="op">=</span> <span class="va">errors</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 2</span></span></span>
+<span><span class="co">#&gt;    fold error_ppm</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>     1      4.09</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span>   234     -<span style="color: #BB0000;">1.65</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span>   468      2.87</span></span></code></pre></div>
+<p>These three errors illustrate the calculation. To summarise
+performance over the whole record, repeat it for every target month.</p>
+</div>
+<div class="section level2">
 <h2 id="exporting-to-mgcv">Exporting to mgcv<a class="anchor" aria-label="anchor" href="#exporting-to-mgcv"></a>
 </h2>
 <p><code>mgcv</code> takes a list called <code>nei</code>. It contains
@@ -192,7 +222,7 @@ them.</p>
 <p>Choose 120 folds at random for smoothness selection. Here there is
 one fold per row, so draw the fold numbers from the row count of
 <code>co2_monthly</code>.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
 <span><span class="va">sampled_folds</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sort.html" class="external-link">sort</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample.int</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">co2_monthly</span><span class="op">)</span>, size <span class="op">=</span> <span class="fl">120</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Pass the selected fold numbers to <code><a href="../reference/as_nei.html">as_nei()</a></code> as
@@ -200,8 +230,8 @@ one fold per row, so draw the fold numbers from the row count of
 count the entries in each vector. The default limit is 1 GiB and can be
 changed with the <code>naboer.max_bytes</code> option or for one call
 with <code>max_bytes</code>.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">co2_nei</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_nei.html">as_nei</a></span><span class="op">(</span><span class="va">co2_folds</span>,</span>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">co2_nei</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_nei.html">as_nei</a></span><span class="op">(</span><span class="va">co2_folds</span>, data <span class="op">=</span> <span class="va">co2_monthly</span>,</span>
 <span>  sample <span class="op">=</span> <span class="va">sampled_folds</span>, max_bytes <span class="op">=</span> <span class="fl">100</span> <span class="op">*</span> <span class="fl">1024</span><span class="op">^</span><span class="fl">2</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/lengths.html" class="external-link">lengths</a></span><span class="op">(</span><span class="va">co2_nei</span><span class="op">)</span></span>
@@ -235,7 +265,7 @@ into January. With <code>method = "NCV"</code> and
 <code>discrete = TRUE</code>, <code><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam()</a></code> chooses smoothness
 using the 120 selected folds. The fitted model uses all 468
 observations.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">co2_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/mgcv/man/bam.html" class="external-link">bam</a></span><span class="op">(</span></span>
 <span>  <span class="va">concentration</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/pkg/mgcv/man/s.html" class="external-link">s</a></span><span class="op">(</span><span class="va">year</span>, bs <span class="op">=</span> <span class="st">"cr"</span>, k <span class="op">=</span> <span class="fl">20</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/pkg/mgcv/man/s.html" class="external-link">s</a></span><span class="op">(</span><span class="va">month</span>, bs <span class="op">=</span> <span class="st">"cc"</span>, k <span class="op">=</span> <span class="fl">12</span><span class="op">)</span>,</span>
 <span>  data <span class="op">=</span> <span class="va">co2_monthly</span>, knots <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>month <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">12.5</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -243,12 +273,12 @@ observations.</p>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Use gratia’s <code><a href="https://gavinsimpson.github.io/gratia/reference/add_fitted.html" class="external-link">add_fitted()</a></code> to put the fitted
 concentrations alongside the observations.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">co2_curves</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://gavinsimpson.github.io/gratia/reference/add_fitted.html" class="external-link">add_fitted</a></span><span class="op">(</span><span class="va">co2_monthly</span>, <span class="va">co2_fit</span>, value <span class="op">=</span> <span class="st">"fitted_ppm"</span><span class="op">)</span></span></code></pre></div>
 <p>Plot the fitted concentrations as a blue line and the observations as
 grey points. The line shows the annual cycle superimposed on the rise in
 carbon dioxide over the record.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">co2_curves</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">date</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">concentration</span><span class="op">)</span>, colour <span class="op">=</span> <span class="st">"grey55"</span>, size <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>y <span class="op">=</span> <span class="va">fitted_ppm</span><span class="op">)</span>, colour <span class="op">=</span> <span class="st">"#0072B2"</span>, linewidth <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span> <span class="op">+</span></span>
@@ -267,14 +297,12 @@ documentation for <code>bam()</code></a>)</p>
 <div class="section level2">
 <h2 id="exporting-to-rsample">Exporting to rsample<a class="anchor" aria-label="anchor" href="#exporting-to-rsample"></a>
 </h2>
-<p><code><a href="../reference/as_rset.html">as_rset()</a></code> takes the original observations and exports
-the training and assessment row numbers for each split. In a
-leave-one-out design with one million rows, every split has 999,999
-training rows. The training indices alone would require about 4 TB of
-memory. <code><a href="../reference/as_rset.html">as_rset()</a></code> checks its own <code>max_bytes</code>
-limit, which also defaults to 1 GiB. The estimate covers the index
-vectors. The <code>rsample</code> split objects and data need additional
-memory.</p>
+<p><code><a href="../reference/as_rset.html">as_rset()</a></code> exports training and assessment row numbers
+for each split. With a million leave-one-out splits, each has 999,999
+training rows. At four bytes per row number, the training indices alone
+take about 4 TB. The default <code>max_bytes</code> limit of 1 GiB stops
+this export before allocating the vectors. Split objects and
+observations also take memory. For large designs, <a href="#refit-one-fold-at-a-time">refit one fold at a time</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="reproducible-benchmarks">Reproducible benchmarks<a class="anchor" aria-label="anchor" href="#reproducible-benchmarks"></a>

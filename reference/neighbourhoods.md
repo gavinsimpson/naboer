@@ -1,10 +1,10 @@
-# Construct focal-observation neighbourhoods
+# Leave out one observation and its neighbours
 
-Each observation is assessed once, omitting its dependence
-neighbourhood. Multiple windows require explicit union or intersection.
-Series keys identify observations; `.by` prevents dependence across
-independent domains. `neighborhoods()` is the US English spelling of
-this function.
+Score one observation at a time. Leave it and its neighbours out of the
+fit. Use `key` to identify a series. Use `.by` to restrict the search to
+rows in the same group. With several windows, use `"intersection"` for
+neighbours inside every window or `"union"` for those inside any window.
+`neighborhoods()` is the US English spelling of this function.
 
 ## Usage
 
@@ -78,3 +78,18 @@ neighborhoods(
 ## Value
 
 A compact `naboer_folds` object.
+
+## Examples
+
+``` r
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+assessment_indices(f, 3)
+#> [[1]]
+#> [1] 3
+#> 
+omission_indices(f, 3)
+#> [[1]]
+#> [1] 2 3 4
+#> 
+```

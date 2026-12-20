@@ -56,8 +56,9 @@ grass <- transform(as.data.frame(CO2),
 We want to predict uptake for a new plant from one of these four
 combinations. If we held out one measurement at a time, other
 measurements from the same plant could help predict the one we held out.
-Group by `Plant` so all seven measurements from a plant are left out and
-scored together. Inspect the first of the 12 folds.
+Use `group_folds(grass, group = Plant)` to leave out and score all seven
+measurements from one plant at a time. Inspect the first of the 12
+folds.
 
 ``` r
 
@@ -101,9 +102,9 @@ plant_grid$condition <- with(plant_grid, interaction(Type, Treatment))
 plant_curves <- add_fitted(plant_grid, plant_fit, value = "fitted_uptake")
 ```
 
-Plot the mean predicted uptake for a new plant alongside the original
-measurements. The curves for chilled plants are lower at both origins,
-especially for plants from Mississippi.
+The curves show mean uptake fitted to all 12 plants. Each point is an
+observed measurement. The fitted curves for chilled plants are lower at
+both origins, especially for plants from Mississippi.
 
 ``` r
 
@@ -126,6 +127,31 @@ ggplot(grass, aes(x = conc, colour = Treatment)) +
 Mississippi grasses. The fitted curves are lower for chilled plants,
 especially those from
 Mississippi.](ecological_files/figure-html/grass-curves-1.png)
+
+### Estimate prediction error for a plant left out of tuning
+
+The curves above use all 12 plants. To estimate error on a new plant,
+set one plant aside before choosing smoothness. Use only the remaining
+plants to choose smoothness and fit the curves. If you need to estimate
+a transformation or select predictors, do that within the training data
+too.
+
+``` r
+
+train <- grass[analysis_indices(plant_folds, 1)[[1]], ]
+test <- grass[assessment_indices(plant_folds, 1)[[1]], ]
+inner <- group_folds(train, group = Plant)
+fit <- gam(uptake ~ condition + s(conc, by = condition, k = 5),
+  data = train, method = "QNCV", nei = as_nei(inner), na.action = na.fail
+)
+mean((test$uptake - predict(fit, newdata = test))^2)
+#> [1] 17.39864
+```
+
+This gives the mean squared error for one plant. Repeat the whole
+calculation for each outer fold and average the 12 errors to estimate
+performance across plants. Reusing the smoothness chosen on all 12
+plants would let the test plant influence its own prediction.
 
 ## Whole stations and hierarchical groups
 
@@ -184,6 +210,39 @@ assessment_indices(new_station, folds = 1)
 #> [1] 1 2 3 4
 ```
 
+### Give each station the same weight
+
+The NCV score adds one loss for each prediction you score. A station
+with 100 readings contributes ten times as many terms as one with 10
+readings. Scoring a reading twice counts it twice. Balancing folds does
+not change this weighting.
+
+Suppose two stations missed some visits. To give each station equal
+weight, leave one station out at a time and fit a simple model for
+moisture. Average the squared errors within each station, then average
+the six means.
+
+``` r
+
+visits <- observations[-c(1, 2, 5), ]
+by_station <- group_folds(visits, group = station)
+loss <- lapply(seq_len(summary(by_station)$folds), function(i) {
+  train <- visits[analysis_indices(by_station, i)[[1]], ]
+  test <- visits[assessment_indices(by_station, i)[[1]], ]
+  fit <- lm(moisture ~ temperature, data = train)
+  (test$moisture - predict(fit, newdata = test))^2
+})
+c(per_station = mean(vapply(loss, mean, numeric(1))),
+  per_reading = mean(unlist(loss)))
+#> per_station per_reading 
+#>    4.723988    4.396853
+```
+
+These two summaries use the same predictions. Giving the model different
+weights during fitting would change the predictions too.
+
+### Hold out several stations together
+
 To assess multiple stations in each fold, set `v` to the number of
 folds. The stations stay whole, and `balance = TRUE` aims to give the
 folds similar numbers of observations. Setting `seed` makes this
@@ -201,6 +260,29 @@ as_tibble(station_vfold)
 #> 1 1                8          8         16        0            0.333
 #> 2 2                8          8         16        0            0.333
 #> 3 3                8          8         16        0            0.333
+```
+
+With `balance = TRUE`, the largest group goes first. Each group goes
+into the fold with the fewest observations so far. The shuffle only
+settles ties in group size. When every group has a different size,
+changing the seed gives the same split. For repeated random splits, use
+`balance = FALSE` to shuffle groups and keep the number of groups per
+fold about equal. Check how many observations each fold contains.
+
+``` r
+
+splits <- lapply(1:3, function(seed) {
+  group_folds(visits, station, v = 3, balance = FALSE, seed = seed)
+})
+lapply(splits, function(f) as_tibble(f)$n_assessment)
+#> [[1]]
+#> [1] 6 7 8
+#> 
+#> [[2]]
+#> [1] 8 5 8
+#> 
+#> [[3]]
+#> [1] 8 7 6
 ```
 
 Use `group = network` if the prediction target is a new network. If the
@@ -238,6 +320,39 @@ reports and drops constant predictors. It needs at least one varying
 predictor and at least `v` distinct combinations of predictor values. If
 you supply `.by`, these checks and the clustering apply separately
 within each domain, with `v` clusters in each.
+
+Scaling and clustering use every row. Stations with more visits have
+more influence on both steps. Here each station has a single
+environmental profile. Cluster these profiles once per station and match
+the resulting groups back to all visits.
+
+``` r
+
+profiles <- visits[!duplicated(visits$station), ]
+groups <- environmental_folds(profiles, c(temperature, moisture), v = 3, seed = 22)
+profiles$cluster <- integer(nrow(profiles))
+for (i in seq_len(summary(groups)$folds)) {
+  profiles$cluster[assessment_indices(groups, i)[[1]]] <- i
+}
+visits$cluster <- profiles$cluster[match(visits$station, profiles$station)]
+station_environments <- environmental_folds(visits, strata = cluster)
+```
+
+Two stations in different clusters can still have almost identical
+conditions. Check the distance from each held-out profile to the closest
+training profile in the first fold. Here we use the same standardised
+temperature and moisture values as the clustering step.
+
+``` r
+
+z <- scale(profiles[c("temperature", "moisture")])
+distances <- as.matrix(dist(z))
+test <- assessment_indices(groups, 1)[[1]]
+train <- analysis_indices(groups, 1)[[1]]
+apply(distances[test, train, drop = FALSE], 1, min)
+#>        1        2 
+#> 1.496333 1.156854
+```
 
 If you already have environmental categories, supply them through
 `strata`. This example assesses wet, intermediate and dry habitats in
@@ -399,16 +514,36 @@ analysis_indices(buffered, folds = 2)
 #>  [1]  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
 ```
 
-The next examples require the optional **rsample** package. Pass the
-original observations to
-[`as_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md)
-to refit the model on each analysis set. The exported resamples store
-the analysis and assessment sets separately. Rows excluded by the buffer
-alone belong to neither set.
+Use `as_rset(buffered, observations)` to create the splits for
+**rsample**. You still need to fit your model on
+`rsample::analysis(split)` and score it on `rsample::assessment(split)`.
+The extra rows in the buffer appear in neither table. Look at the second
+split to see which observations remain.
 
 ``` r
 
 resamples <- as_rset(buffered, observations)
+split <- resamples$splits[[2]]
+rsample::analysis(split)
+#> # A tibble: 21 × 7
+#>    observation network station  date       temperature moisture habitat     
+#>          <int> <chr>   <chr>    <date>           <dbl>    <dbl> <chr>       
+#>  1           4 north   station1 2025-05-04           4       90 wet         
+#>  2           5 north   station2 2025-05-01           6       85 wet         
+#>  3           6 north   station2 2025-05-02           6       85 wet         
+#>  4           7 north   station2 2025-05-03           6       85 wet         
+#>  5           8 north   station2 2025-05-04           6       85 wet         
+#>  6           9 north   station3 2025-05-01          12       65 intermediate
+#>  7          10 north   station3 2025-05-02          12       65 intermediate
+#>  8          11 north   station3 2025-05-03          12       65 intermediate
+#>  9          12 north   station3 2025-05-04          12       65 intermediate
+#> 10          13 south   station4 2025-05-01          14       60 intermediate
+#> # ℹ 11 more rows
+rsample::assessment(split)
+#> # A tibble: 1 × 7
+#>   observation network station  date       temperature moisture habitat
+#>         <int> <chr>   <chr>    <date>           <dbl>    <dbl> <chr>  
+#> 1           2 north   station1 2025-05-02           4       90 wet
 ```
 
 Import with

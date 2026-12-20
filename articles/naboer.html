@@ -73,6 +73,13 @@
 
     
     
+<p>How smooth a curve would you use to estimate the water level in the
+middle of a five-year gap in the record? To mimic that prediction task,
+leave out the year to be predicted and the two years on either side,
+then score the prediction for the middle year.</p>
+<div class="section level2">
+<h2 id="fit-a-model-with-mgcv">Fit a model with mgcv<a class="anchor" aria-label="anchor" href="#fit-a-model-with-mgcv"></a>
+</h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://gavinsimpson.github.io/naboer/">"naboer"</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://tibble.tidyverse.org/" class="external-link">"tibble"</a></span><span class="op">)</span></span>
@@ -84,16 +91,6 @@
 <span>  <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://gavinsimpson.github.io/gratia/" class="external-link">"gratia"</a></span><span class="op">)</span></span>
 <span>  <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://ggplot2.tidyverse.org" class="external-link">"ggplot2"</a></span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
-<p>naboer builds the <code>nei</code> argument that mgcv uses to select
-smoothness by neighbourhood cross-validation (NCV) or its quadratic
-variant (QNCV).</p>
-<div class="section level2">
-<h2 id="fit-a-model-with-mgcv">Fit a model with mgcv<a class="anchor" aria-label="anchor" href="#fit-a-model-with-mgcv"></a>
-</h2>
-<p>How smooth a curve would you use to estimate the water level in the
-middle of a five-year gap in the record? To mimic that prediction task,
-leave out the year to be predicted and the two years on either side,
-then score the prediction for the middle year.</p>
 <p>R includes annual measurements of Lake Huron water levels from 1875
 to 1972. Use the calendar year as the model predictor and the start of
 each year as the index for constructing folds. The recorded levels are
@@ -111,7 +108,8 @@ years before and after the target. Near the ends of the record it
 includes only the neighbours that are available.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lake_folds</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/neighbourhoods.html">neighbourhoods</a></span><span class="op">(</span><span class="va">lake</span>,</span>
-<span>  index <span class="op">=</span> <span class="va">date</span>, temporal <span class="op">=</span> <span class="fu"><a href="../reference/temporal_window.html">temporal_window</a></span><span class="op">(</span><span class="fu"><a href="../reference/time_span.html">time_span</a></span><span class="op">(</span><span class="fl">2</span>, <span class="st">"years"</span>, type <span class="op">=</span> <span class="st">"calendar"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  id <span class="op">=</span> <span class="va">year</span>, index <span class="op">=</span> <span class="va">date</span>,</span>
+<span>  temporal <span class="op">=</span> <span class="fu"><a href="../reference/temporal_window.html">temporal_window</a></span><span class="op">(</span><span class="fu"><a href="../reference/time_span.html">time_span</a></span><span class="op">(</span><span class="fl">2</span>, <span class="st">"years"</span>, type <span class="op">=</span> <span class="st">"calendar"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Check the fold for 1925. The <strong>assessment</strong> is the year
 whose prediction is scored. The <strong>omission</strong> includes the
@@ -124,15 +122,21 @@ fold.</p>
 <span><span class="co">#&gt; [1] 1925</span></span>
 <span><span class="va">lake</span><span class="op">$</span><span class="va">year</span><span class="op">[</span><span class="fu"><a href="../reference/assessment_indices.html">omission_indices</a></span><span class="op">(</span><span class="va">lake_folds</span>, folds <span class="op">=</span> <span class="va">target</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">]</span></span>
 <span><span class="co">#&gt; [1] 1923 1924 1925 1926 1927</span></span></code></pre></div>
-<p>The exported indices refer to rows of <code>lake</code>, the data
-used to construct the folds. Use that same table to fit the model. If
-you change the observations or their order, rebuild the folds before
-fitting.</p>
+<p>We score all 98 years. At the ends of the record we have fewer years
+to leave out. To score only complete five-year gaps, restrict the
+targets to 1877 through 1970. That changes the prediction task by
+excluding the years at either end.</p>
+<p>Use <code><a href="../reference/as_nei.html">as_nei()</a></code> to tell mgcv which rows to leave out and
+which to score. Pass the result to <code><a href="https://rdrr.io/pkg/mgcv/man/gam.html" class="external-link">gam()</a></code> as
+<code>nei</code> and set <code>method = "NCV"</code> to choose
+smoothness by neighbourhood cross-validation. The same folds work for
+its quadratic variant, <code>method = "QNCV"</code>.</p>
+<p>Keep the rows in the same order when you fit the model. We specified
+<code>id = year</code>, so <code><a href="../reference/as_nei.html">as_nei()</a></code> can check the years
+against the modelling data. If you change the observations, rebuild the
+folds.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">lake_nei</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_nei.html">as_nei</a></span><span class="op">(</span><span class="va">lake_folds</span><span class="op">)</span></span></code></pre></div>
-<p>Fit water level as a smooth function of year. Supply <code>nei</code>
-and <code>method = "NCV"</code> to <code><a href="https://rdrr.io/pkg/mgcv/man/gam.html" class="external-link">gam()</a></code> to choose
-smoothness using the five-year windows.</p>
+<code class="sourceCode R"><span><span class="va">lake_nei</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_nei.html">as_nei</a></span><span class="op">(</span><span class="va">lake_folds</span>, data <span class="op">=</span> <span class="va">lake</span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lake_ncv</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/mgcv/man/gam.html" class="external-link">gam</a></span><span class="op">(</span><span class="va">level</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/pkg/mgcv/man/s.html" class="external-link">s</a></span><span class="op">(</span><span class="va">year</span>, k <span class="op">=</span> <span class="fl">20</span><span class="op">)</span>,</span>
 <span>  data <span class="op">=</span> <span class="va">lake</span>, method <span class="op">=</span> <span class="st">"NCV"</span>, nei <span class="op">=</span> <span class="va">lake_nei</span>, na.action <span class="op">=</span> <span class="va">na.fail</span></span>
@@ -303,35 +307,16 @@ to which information would actually be available when making the
 prediction.</p>
 </div>
 <div class="section level2">
-<h2 id="read-the-exported-indices">Read the exported indices<a class="anchor" aria-label="anchor" href="#read-the-exported-indices"></a>
+<h2 id="use-the-folds-with-mgcv">Use the folds with mgcv<a class="anchor" aria-label="anchor" href="#use-the-folds-with-mgcv"></a>
 </h2>
-<p>To see how larger omissions are represented, export the original
-two-fold design.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/as_nei.html">as_nei</a></span><span class="op">(</span><span class="va">folds</span><span class="op">)</span></span>
-<span><span class="co">#&gt; $a</span></span>
-<span><span class="co">#&gt; [1] 2 3 4 5 6 7</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $ma</span></span>
-<span><span class="co">#&gt; [1] 3 6</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $d</span></span>
-<span><span class="co">#&gt; [1] 3 6</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $md</span></span>
-<span><span class="co">#&gt; [1] 1 2</span></span></code></pre></div>
-<p>The vector <code>a</code> lists the omitted row numbers for each fold
-in turn, and <code>ma</code> marks where each fold ends in that vector.
-Here <code>ma</code> is <code>c(3, 6)</code>, so the first fold uses
-positions 1 to 3 and the second uses positions 4 to 6. The pair
-<code>d</code> and <code>md</code> works the same way for assessment. If
-a row is assessed in several folds, each assessment contributes to the
-criterion without automatic reweighting.</p>
-<p><code>as_nei(folds, data = model_data)</code> checks the row count
-when you supply modelling data. Keep the observations in the order used
-to build the folds. Export for mgcv requires at least two folds. You can
-inspect a single fold in naboer or use its row indices for a separate
-refit.</p>
+<p>The <a href="fold-designs.html#what-nei-tells-mgcv">fold diagrams</a>
+show how mgcv reads the row numbers in <code>nei</code>. Each time you
+assess a row, its score contributes to the criterion. Rows assessed more
+than once get more weight.</p>
+<p>Without an explicit <code>id</code>,
+<code>as_nei(folds, data = x)</code> checks only the row count. You need
+at least two folds to fit with mgcv. For a single fold, use the row
+numbers to fit and score the model yourself.</p>
 <div class="section level3">
 <h3 id="sample-folds-in-bam">Sample folds in bam<a class="anchor" aria-label="anchor" href="#sample-folds-in-bam"></a>
 </h3>
@@ -349,6 +334,22 @@ correlation outside each neighbourhood. Reciprocity means that whenever
 row <code>j</code> is in row <code>i</code>’s neighbourhood, row
 <code>i</code> is also in row <code>j</code>’s. Asymmetric windows can
 still define a cross-validation score.</p>
+<p>Even a month on each side can give one-way pairs. From 30 March a
+month back reaches 29 February. From 29 February a month ahead reaches
+only 29 March. Check the actual rows before interpreting the standard
+errors.</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>day <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"2024-02-29"</span>, <span class="st">"2024-03-30"</span>, <span class="st">"2024-05-01"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">month</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/time_span.html">time_span</a></span><span class="op">(</span><span class="fl">1</span>, <span class="st">"months"</span>, <span class="st">"calendar"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/check_reciprocity.html">check_reciprocity</a></span><span class="op">(</span><span class="fu"><a href="../reference/neighbourhoods.html">neighbourhoods</a></span><span class="op">(</span><span class="va">dates</span>, index <span class="op">=</span> <span class="va">day</span>, temporal <span class="op">=</span> <span class="fu"><a href="../reference/temporal_window.html">temporal_window</a></span><span class="op">(</span><span class="va">month</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; $one_way</span></span>
+<span><span class="co">#&gt; [1] 1</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $examples</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 2</span></span></span>
+<span><span class="co">#&gt;   assessed omitted</span></span>
+<span><span class="co">#&gt;      <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span>        2       1</span></span></code></pre></div>
 <p>On affected mgcv releases, <code><a href="../reference/as_nei.html">as_nei()</a></code> puts folds in data
 row order for covariance calculations when each observation has exactly
 one fold assessing it alone. It also translates any explicit sample
@@ -383,9 +384,17 @@ assumes the neighbourhood size stays fixed. Check accuracy separately
 for designs that omit large blocks or much of the future record at each
 forecast origin.</p>
 <p>The repository’s benchmark compares both criteria with exact refits.
-It holds the smoothing parameter and the basis for the smooth fixed to
-isolate the effect of the approximation. <a href="https://github.com/gavinsimpson/naboer/blob/main/benchmarks/approximation.R" class="external-link">Approximation
+It tries three smoothing parameters (0.02, 0.2 and 2) on each of three
+simulated datasets. At each value it keeps the basis and penalty fixed
+across refits. The columns <code>exact_best_sp</code>,
+<code>NCV_best_sp</code> and <code>QNCV_best_sp</code> show which of the
+three values gives the smallest score for each method. A finer search
+could choose a different value. <a href="https://github.com/gavinsimpson/naboer/blob/main/benchmarks/approximation.R" class="external-link">Approximation
 script</a>.</p>
+<p>With 120 observations, both methods chose the same value as exact
+refits in all 24 Gaussian comparisons (three datasets and eight window
+sizes). For the Poisson models, NCV agreed in 23 of 24 comparisons and
+QNCV in 18 of 24.</p>
 <p>For 120 observations, seed 20261017 and a smoothing parameter of 0.2,
 relative differences in the Gaussian scores were below
 <code>1e-12</code>. In the Poisson example, the differences varied with

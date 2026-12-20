@@ -34,7 +34,9 @@ group_folds(
 
 - balance:
 
-  Balance observation counts when allocating groups to folds.
+  With `TRUE`, allocate larger groups first to the fold with the fewest
+  observations so far. The seed only breaks ties in group size. With
+  `FALSE`, shuffle the groups and balance their number instead.
 
 - seed:
 
@@ -51,3 +53,19 @@ group_folds(
 ## Value
 
 A `naboer_folds` object.
+
+## Examples
+
+``` r
+x <- data.frame(site = rep(letters[1:3], each = 2))
+assessment_indices(group_folds(x, group = site))
+#> [[1]]
+#> [1] 1 2
+#> 
+#> [[2]]
+#> [1] 3 4
+#> 
+#> [[3]]
+#> [1] 5 6
+#> 
+```

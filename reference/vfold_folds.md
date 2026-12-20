@@ -32,7 +32,9 @@ vfold_folds(
 
 - balance:
 
-  Balance observation counts rather than group counts.
+  With `TRUE`, allocate larger groups first to the fold with the fewest
+  observations so far. The seed only breaks ties in group size. With
+  `FALSE`, shuffle the groups and balance their number instead.
 
 - seed:
 
@@ -40,15 +42,16 @@ vfold_folds(
 
 - .by:
 
-  Tidy selection of independent domain columns. These constrain
-  generated dependence queries and qualify group/block identities.
-  Custom indices and existing omissions are retained as supplied; V-fold
-  allocation can combine whole blocks from several domains in one fold.
+  Select columns that limit searches for neighbours and define group
+  names. If two networks both have a station called A, `.by = network`
+  treats them as different stations. A fold can still include stations
+  from both networks. Custom row numbers are used as supplied.
 
 - id:
 
-  Optional tidy selection of a unique observation identifier to record
-  as column metadata.
+  Select a unique identifier to check the order of observations when you
+  reuse the folds. See
+  [`fold_data()`](https://gavinsimpson.github.io/naboer/reference/fold_data.md).
 
 ## Value
 
@@ -59,3 +62,19 @@ A compact `naboer_folds` object.
 `.by` qualifies group identities; it does not create a separate V-fold
 schedule within each domain. Every observation is assessed once across
 the requested `v` folds.
+
+## Examples
+
+``` r
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+assessment_indices(vfold_folds(x, v = 3, seed = 12))
+#> [[1]]
+#> [1] 2 3
+#> 
+#> [[2]]
+#> [1] 1 6
+#> 
+#> [[3]]
+#> [1] 4 5
+#> 
+```

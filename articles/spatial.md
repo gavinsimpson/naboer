@@ -3,11 +3,11 @@
 ``` r
 
 library("naboer")
-library("dplyr")
 library("tibble")
 library("mgcv")
 library("units")
 
+have_ggplot <- requireNamespace("ggplot2", quietly = TRUE)
 have_spatial <- requireNamespace("sf", quietly = TRUE)
 have_cubble <- have_spatial && requireNamespace("cubble", quietly = TRUE)
 have_gratia <- have_cubble && requireNamespace("gratia", quietly = TRUE)
@@ -16,6 +16,7 @@ if (have_spatial) {
   library("sf")
 }
 if (have_cubble) {
+  library("dplyr")
   library("cubble")
 }
 if (have_gratia) {
@@ -85,7 +86,7 @@ to make predictions or how far residual dependence extends.
 
 weather_window <- spatial_window(set_units(100, "km"))
 weather_folds <- neighbourhoods(weather_points, spatial = weather_window)
-range(lengths(omission_indices(weather_folds)))
+summary(weather_folds)$omission_size
 #> [1] 1 8
 ```
 
@@ -237,9 +238,12 @@ as_tibble(site_folds, folds = 1:3)
 ```
 
 Distance windows use the original geometries, including lines and
-polygons. Supply valid, non-empty geometries with a declared CRS. For
-longitude and latitude, `naboer` uses the current spherical or
-ellipsoidal distance setting in `sf`, as selected by
+polygons. Supply valid, non-empty geometries with a declared CRS.
+Distances and grids use horizontal coordinates only. If your data use
+Earth-centred, three-dimensional coordinates, transform them to a
+geographic or projected CRS first. For longitude and latitude, `naboer`
+uses the current spherical or ellipsoidal distance setting in `sf`, as
+selected by
 [`sf_use_s2()`](https://r-spatial.github.io/sf/reference/s2.html).
 
 Distance windows and block assignments use the stored coordinates. If
@@ -307,7 +311,8 @@ may vary across a large study area.
 
 Before creating a grid, `naboer` checks its estimated memory use against
 the `naboer.max_bytes` option, which defaults to 1 GiB. A larger cell
-size or a smaller study extent reduces the number of cells.
+size or a smaller study extent reduces the number of cells. For points
+on a square grid, naboer only needs to store the edges along each axis.
 
 ## Repeated station observations
 
@@ -321,9 +326,10 @@ observations$date <- rep(as.Date("2024-01-01") + 0:9, nrow(sites))
 ```
 
 Reuse the 200-metre spatial window and add a one-day window on either
-side of the assessment date. With `combine = "intersection"`, a record
-is omitted from training if it is close in both space and time. With
-`combine = "union"`, closeness in either dimension is sufficient.
+side of the assessment date. Suppose we predict day 5 at site `b` (row
+15). With `combine = "intersection"` we leave out days 4 to 6 at sites
+`a` and `b`. With `combine = "union"` we leave out every day at those
+two sites, plus days 4 to 6 at all the other sites.
 
 ``` r
 
@@ -333,6 +339,16 @@ joint <- neighbourhoods(
   key = site, index = date,
   spatial = site_window, temporal = day_window, combine = "intersection"
 )
+either <- neighbourhoods(
+  observations,
+  key = site, index = date,
+  spatial = site_window, temporal = day_window, combine = "union"
+)
+as_tibble(either, folds = 15)
+#> # A tibble: 1 × 6
+#>   fold  n_assessment n_omission n_analysis n_buffer omitted_fraction
+#>   <chr>        <dbl>      <dbl>      <dbl>    <dbl>            <dbl>
+#> 1 15               1         32         28       31            0.533
 ```
 
 Inspect an assessment on the first day at site `a`, the fifth day at
@@ -350,6 +366,18 @@ as_tibble(joint, folds = c(1, 15, 60))
 #> 2 15               1          6         54        5           0.1   
 #> 3 60               1          2         58        1           0.0333
 ```
+
+To see all ten visits at each location, put the date on the horizontal
+axis. Locations 1 to 6 correspond to sites `a` to `f` in order.
+
+``` r
+
+ggplot2::autoplot(joint, folds = 15, data = observations, view = "time")
+```
+
+![Day 5 at site b is scored. The other five visits on days 4 to 6 at
+sites a and b are
+omitted.](spatial_files/figure-html/joint-time-plot-1.png)
 
 Temporal windows can span stations by default. Use `within = "key"` to
 limit the temporal window to each station, or `.by` if both spatial and

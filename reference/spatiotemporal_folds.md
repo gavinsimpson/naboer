@@ -91,3 +91,21 @@ spatiotemporal_folds(
 ## Value
 
 A `naboer_folds` object.
+
+## Examples
+
+``` r
+d <- sf::st_as_sf(data.frame(x = c(0, 1, 5, 6), y = 0, t = 1:4),
+  coords = c("x", "y"), crs = 3857)
+f <- spatiotemporal_folds(d, units::set_units(3, "m"), time_span(2), index = t)
+assessment_indices(f)
+#> [[1]]
+#> [1] 1
+#> 
+#> [[2]]
+#> [1] 2
+#> 
+#> [[3]]
+#> [1] 3 4
+#> 
+```

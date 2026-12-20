@@ -46,3 +46,62 @@ time_span(
 ## Value
 
 A temporal span specification.
+
+## Examples
+
+``` r
+time_span(2, "days")
+#> $n
+#> [1] 2
+#> 
+#> $unit
+#> [1] "days"
+#> 
+#> $type
+#> [1] "elapsed"
+#> 
+#> $ambiguous
+#> [1] "error"
+#> 
+#> $nonexistent
+#> [1] "error"
+#> 
+#> attr(,"class")
+#> [1] "naboer_time_span"
+time_span(1, "months", "calendar")
+#> $n
+#> [1] 1
+#> 
+#> $unit
+#> [1] "months"
+#> 
+#> $type
+#> [1] "calendar"
+#> 
+#> $ambiguous
+#> [1] "error"
+#> 
+#> $nonexistent
+#> [1] "error"
+#> 
+#> attr(,"class")
+#> [1] "naboer_time_span"
+time_span(3, "observations")
+#> $n
+#> [1] 3
+#> 
+#> $unit
+#> [1] "observations"
+#> 
+#> $type
+#> [1] "count"
+#> 
+#> $ambiguous
+#> [1] "error"
+#> 
+#> $nonexistent
+#> [1] "error"
+#> 
+#> attr(,"class")
+#> [1] "naboer_time_span"
+```

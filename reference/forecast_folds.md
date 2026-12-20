@@ -1,14 +1,9 @@
 # Construct rolling-origin forecasting folds
 
-Assessment observations are strictly after the origin and gap and no
-later than the horizon endpoint. Every future observation, including
-observations beyond the horizon, is omitted. Sliding windows also omit
-old observations. Other independent domains remain available for
-fitting. Forecasts across several series in the same domain must use
-time spans and `within = "domain"`, so that every series shares the
-cutoff. Count forecasts require one series per independent domain;
-`within = "key"` is rejected when it would leave another series' future
-observations available in that domain.
+The origin is the last time the model can use for training in this
+group. Skip the gap, then score observations up to and including the end
+of the horizon. Other groups can still supply later observations. Use a
+shared origin for series you need to forecast at the same time.
 
 ## Usage
 
@@ -77,9 +72,32 @@ forecast_folds(
 
 - within:
 
-  Choose `"key"` or `"domain"` for multiple series. Count spans require
-  `"key"` and count rows in stable time order.
+  Use `"domain"` for a shared cut-off across related series. Counting
+  observations or using `"key"` requires one series per domain.
 
 ## Value
 
 A `naboer_folds` object. Generated empty assessment windows are skipped.
+
+## Examples
+
+``` r
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- forecast_folds(x, index = time, initial = time_span(2),
+  gap = time_span(1), horizon = time_span(1))
+tibble::as_tibble(f)
+#> # A tibble: 2 × 8
+#>   fold  n_assessment n_omission n_analysis n_buffer omitted_fraction origin
+#>   <chr>        <dbl>      <dbl>      <dbl>    <dbl>            <dbl>  <dbl>
+#> 1 1                1          3          3        2            0.5        3
+#> 2 2                1          2          4        1            0.333      4
+#> # ℹ 1 more variable: domain <int>
+analysis_indices(f, 1)
+#> [[1]]
+#> [1] 1 2 3
+#> 
+assessment_indices(f, 1)
+#> [[1]]
+#> [1] 5
+#> 
+```

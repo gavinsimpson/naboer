@@ -27,3 +27,11 @@ validate_nei(x, n)
 ## Value
 
 `x`, invisibly, or a structured error.
+
+## Examples
+
+``` r
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+validate_nei(as_nei(f), nrow(x))
+```

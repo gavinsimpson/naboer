@@ -10,7 +10,7 @@ future observations, or other exclusions.
 
 ``` r
 # S3 method for class 'naboer_folds'
-autoplot(object, folds = 1L, ..., data = NULL)
+autoplot(object, folds = 1L, ..., data = NULL, view = c("auto", "time"))
 ```
 
 ## Arguments
@@ -21,7 +21,7 @@ autoplot(object, folds = 1L, ..., data = NULL)
 
 - folds:
 
-  Integer fold selection; defaults to the first fold.
+  Integer fold selection in panel order. Defaults to the first fold.
 
 - ...:
 
@@ -32,6 +32,20 @@ autoplot(object, folds = 1L, ..., data = NULL)
   Optional observation data used to construct the folds, in their
   original row order.
 
+- view:
+
+  Use `"auto"` for a map when geometry is available. Use `"time"` to
+  show repeated visits at each location against the time index.
+  Locations are numbered in order of first appearance.
+
 ## Value
 
 A ggplot object.
+
+## Examples
+
+``` r
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- neighbourhoods(x, index = time, temporal = temporal_window(time_span(1)))
+ggplot2::autoplot(f, folds = c(1, 3), data = x)
+```

@@ -68,11 +68,18 @@
 </h1>
 </div>
 <p><a href="https://github.com/gavinsimpson/naboer/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/gavinsimpson/naboer/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a> <a href="https://app.codecov.io/gh/gavinsimpson/naboer" class="external-link"><img src="https://codecov.io/gh/gavinsimpson/naboer/branch/main/graph/badge.svg" alt="Coverage"></a></p>
-<p>naboer constructs dependence-aware cross-validation designs for ecological and environmental data. It distinguishes observations <strong>assessed</strong> by a fold from observations <strong>omitted</strong> during fitting, including dependence buffers. Export these designs to <code>mgcv</code> for NCV/QNCV smoothness selection, or to <code>rsample</code> for explicit resampling workflows.</p>
-<p>This is the 0.1.0 release candidate, pending release approval. <code>tools/RELEASE.md</code> records completed validation and remaining release gates. It has not been tagged or submitted to CRAN.</p>
+<p>Suppose you want to predict a missing soil moisture reading. If nearby days have very similar readings, you might leave them out of the fit too. You still score the prediction for the missing day alone.</p>
+<p><strong>naboer</strong> helps you choose which observations to leave out and which predictions to score. Use these choices to select smoothness with <code>mgcv</code> or refit models with <code>rsample</code>.</p>
+<p>Start with the <a href="https://gavinsimpson.github.io/naboer/articles/naboer.html">Lake Huron example</a> or <a href="https://gavinsimpson.github.io/naboer/articles/fold-designs.html">see the folds in pictures</a>.</p>
+<div class="section level2">
+<h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
+</h2>
+<p>With R 4.4 or later and the <code>pak</code> package installed, run <code>pak::pak("gavinsimpson/naboer")</code> to install the source from GitHub.</p>
+</div>
 <div class="section level2">
 <h2 id="temporal-neighbourhoods">Temporal neighbourhoods<a class="anchor" aria-label="anchor" href="#temporal-neighbourhoods"></a>
 </h2>
+<p>These invented readings show how to specify a time window. Each fold scores one reading. To predict the third reading at the north site we leave out readings 1 to 5 there. All the south readings stay in the fit. If both sites respond to the same weather, use <code>within = "domain"</code> to leave out these times at both sites.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://gavinsimpson.github.io/naboer/">"naboer"</a></span><span class="op">)</span></span>
 <span></span>
@@ -95,8 +102,52 @@
 <span>  data <span class="op">=</span> <span class="va">observations</span>, method <span class="op">=</span> <span class="st">"NCV"</span>, nei <span class="op">=</span> <span class="va">nei</span>,</span>
 <span>  na.action <span class="op">=</span> <span class="fu">stats</span><span class="fu">::</span><span class="va"><a href="https://rdrr.io/r/stats/na.fail.html" class="external-link">na.fail</a></span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>Keep the observation table separately from the fold object. For model fitting, use the same observations in the same row order as the folds. If you supply <code>data</code> to <code><a href="reference/as_nei.html">as_nei()</a></code>, it checks the row count.</p>
-<p>Numeric time indices are seconds. For dates, use <code>Date</code>/<code>POSIXct</code> with elapsed or calendar spans. <code>time_span(1, "months", "calendar")</code> follows the calendar; <code>time_span(3, "observations")</code> counts rows within an ordered series. Tsibble keys/index and cubble metadata are inferred automatically.</p>
+<p>Keep the observation table separately from the fold object. For model fitting, use the same observations in the same row order as the folds. If you supply <code>data</code> to <code><a href="reference/as_nei.html">as_nei()</a></code>, it checks the row count. To check row order too, select a unique <code>id</code> column when building the folds and include it in <code>data</code>.</p>
+<p>Numeric time indices measure seconds. For dates, use <code>Date</code> or <code>POSIXct</code>. A span of <code>time_span(1, "months", "calendar")</code> follows the calendar. Use <code>time_span(3, "observations")</code> to count three rows within a series. naboer reads the key and index from a tsibble or cubble.</p>
+</div>
+<div class="section level2">
+<h2 id="choose-a-prediction-task">Choose a prediction task<a class="anchor" aria-label="anchor" href="#choose-a-prediction-task"></a>
+</h2>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr>
+<th>Task</th>
+<th>Functions</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Predict a missing reading without using nearby readings</td>
+<td>
+<code><a href="reference/neighbourhoods.html">neighbourhoods()</a></code>, <code><a href="reference/buffer_folds.html">buffer_folds()</a></code>
+</td>
+</tr>
+<tr>
+<td>Predict at new places or during new periods</td>
+<td>
+<code><a href="reference/spatial_folds.html">spatial_folds()</a></code>, <code><a href="reference/temporal_folds.html">temporal_folds()</a></code>, <code><a href="reference/spatiotemporal_folds.html">spatiotemporal_folds()</a></code>
+</td>
+</tr>
+<tr>
+<td>Forecast from a given date</td>
+<td><code><a href="reference/forecast_folds.html">forecast_folds()</a></code></td>
+</tr>
+<tr>
+<td>Predict for new groups, environments or taxa</td>
+<td>
+<code><a href="reference/group_folds.html">group_folds()</a></code>, <code><a href="reference/environmental_folds.html">environmental_folds()</a></code>, <code><a href="reference/phylogenetic_folds.html">phylogenetic_folds()</a></code>
+</td>
+</tr>
+<tr>
+<td>Use your own splits</td>
+<td>
+<code><a href="reference/custom_folds.html">custom_folds()</a></code>, <code><a href="reference/as_rset.html">from_rset()</a></code>
+</td>
+</tr>
+</tbody>
+</table>
 </div>
 <div class="section level2">
 <h2 id="space-and-time-together">Space and time together<a class="anchor" aria-label="anchor" href="#space-and-time-together"></a>
@@ -125,54 +176,15 @@
 <span>    combine <span class="op">=</span> <span class="st">"intersection"</span></span>
 <span>  <span class="op">)</span></span></code></pre></div>
 <p>Use <code>fold_data(space_time, observations)</code> to unfold the cubble into the row order used by the folds for modelling.</p>
-<p>Supply both window arguments and explicitly choose <code>combine = "intersection"</code> or <code>"union"</code> for spatiotemporal neighbourhoods. Keys identify stations or series; <code>.by</code> defines independent domains. Multiple temporal series require <code>within = "key"</code> or <code>within = "domain"</code>. Neither keys nor <code>group_by()</code> silently declare independence. For forecasting, use shared elapsed/calendar cutoffs across dependent series. Count-based horizons require one series per explicitly independent domain.</p>
+<p>Choose <code>"intersection"</code> to leave out observations close in both time and space. With <code>"union"</code>, either condition is enough. Use <code>key</code> to identify sites and <code>.by</code> to limit searches to the same group. For forecasts across related sites, use a shared cut-off so later records at another site cannot enter the fit.</p>
 </div>
 <div class="section level2">
-<h2 id="choose-a-prediction-task">Choose a prediction task<a class="anchor" aria-label="anchor" href="#choose-a-prediction-task"></a>
+<h2 id="inspect-a-few-folds-first">Inspect a few folds first<a class="anchor" aria-label="anchor" href="#inspect-a-few-folds-first"></a>
 </h2>
-<table class="table">
-<colgroup>
-<col width="50%">
-<col width="50%">
-</colgroup>
-<thead><tr>
-<th>Task</th>
-<th>Constructors</th>
-</tr></thead>
-<tbody>
-<tr>
-<td>Predict observations beyond local dependence</td>
-<td>
-<code><a href="reference/neighbourhoods.html">neighbourhoods()</a></code>, <code><a href="reference/buffer_folds.html">buffer_folds()</a></code>
-</td>
-</tr>
-<tr>
-<td>Predict new places or periods</td>
-<td>
-<code><a href="reference/spatial_folds.html">spatial_folds()</a></code>, <code><a href="reference/temporal_folds.html">temporal_folds()</a></code>, <code><a href="reference/spatiotemporal_folds.html">spatiotemporal_folds()</a></code>
-</td>
-</tr>
-<tr>
-<td>Forecast using only information available at an origin</td>
-<td><code><a href="reference/forecast_folds.html">forecast_folds()</a></code></td>
-</tr>
-<tr>
-<td>Predict new groups, environments or taxa</td>
-<td>
-<code><a href="reference/group_folds.html">group_folds()</a></code>, <code><a href="reference/environmental_folds.html">environmental_folds()</a></code>, <code><a href="reference/phylogenetic_folds.html">phylogenetic_folds()</a></code>
-</td>
-</tr>
-<tr>
-<td>Supply a custom or external design</td>
-<td>
-<code><a href="reference/custom_folds.html">custom_folds()</a></code>, <code><a href="reference/as_rset.html">from_rset()</a></code>
-</td>
-</tr>
-</tbody>
-</table>
-<p>Inspect with <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, <code><a href="https://tibble.tidyverse.org/reference/as_tibble.html" class="external-link">tibble::as_tibble()</a></code> and <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">ggplot2::autoplot()</a></code>. Supply <code>data</code> to <code>autoplot()</code> to show locations or times. By default the plot shows observation positions. Pass the original observations to <code><a href="reference/buffer_folds.html">buffer_folds()</a></code> and <code><a href="reference/as_rset.html">as_rset()</a></code>. Large memberships remain compressed until requested. Export estimates packed size and defaults to a 1 GiB limit, controlled by <code>max_bytes</code> or <code>naboer.max_bytes</code>. Million-observation sparse designs are benchmarked; wide windows can still require enormous output. <code><a href="reference/as_rset.html">as_rset()</a></code> also guards analysis-complement expansion, which can be much larger than <code>nei</code> export.</p>
-<p>Prepare complete modelling data before constructing folds. Rebuild the design after changing observations or their order. A valid design specifies a prediction task; it does not establish NCV approximation accuracy or automatically select an appropriate dependence radius.</p>
-<p>R 4.4 or later is required. A standard installation includes <code>mgcv</code> for model fitting, <code>clock</code> for calendar spans and <code>units</code> for distances. Install <code>sf</code> for spatial neighbourhoods, <code>cubble</code> for observations stored in a cubble, <code>tsibble</code> for indexed time series, <code>ape</code> for phylogenetic neighbourhoods or <code>rsample</code> to import or export resamples. Diagnostic plots use <code>ggplot2</code>. <a href="https://gavinsimpson.github.io/naboer/">Package site and worked examples</a>.</p>
+<p>Use <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code>, <code><a href="https://tibble.tidyverse.org/reference/as_tibble.html" class="external-link">tibble::as_tibble()</a></code> or <code><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">ggplot2::autoplot()</a></code>. Supply the observations as <code>data</code> to plot locations or times. Pass the original observations to <code><a href="reference/buffer_folds.html">buffer_folds()</a></code> and <code><a href="reference/as_rset.html">as_rset()</a></code> too.</p>
+<p>A small fold object can take much more memory to export. For example, rsample stores nearly every row number for each leave-one-out split. Both export functions estimate the space needed for row numbers first. The default limit is 1 GiB. Set <code>max_bytes</code> for one call or use the <code>naboer.max_bytes</code> option.</p>
+<p>Prepare complete model data before building folds. Rebuild the design if you change observations or their order. Choose the radius for your own data and check the <a href="https://gavinsimpson.github.io/naboer/articles/naboer.html#check-the-approximation-for-large-omissions">accuracy of the approximation</a> if your folds leave out many observations.</p>
+<p>A standard installation includes <code>mgcv</code> for model fitting, <code>clock</code> for calendar spans and <code>units</code> for distances. Install <code>sf</code> for spatial neighbourhoods, <code>cubble</code> for observations stored in a cubble, <code>tsibble</code> for indexed time series, <code>ape</code> for phylogenetic neighbourhoods or <code>rsample</code> to import or export resamples. Diagnostic plots use <code>ggplot2</code>. <a href="https://gavinsimpson.github.io/naboer/">Package site and worked examples</a>.</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">

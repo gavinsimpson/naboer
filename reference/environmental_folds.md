@@ -48,7 +48,9 @@ environmental_folds(
 
 - balance:
 
-  Balance observation counts when allocating groups to folds.
+  With `TRUE`, allocate larger groups first to the fold with the fewest
+  observations so far. The seed only breaks ties in group size. With
+  `FALSE`, shuffle the groups and balance their number instead.
 
 - seed:
 
@@ -61,3 +63,20 @@ environmental_folds(
 - id:
 
   Optional unique observation identifier column.
+
+## Value
+
+A `naboer_folds` object with one fold per group of observations.
+
+## Examples
+
+``` r
+x <- data.frame(rain = c(2, 3, 4, 12, 13, 14))
+assessment_indices(environmental_folds(x, rain, v = 2, seed = 10))
+#> [[1]]
+#> [1] 1 2 3
+#> 
+#> [[2]]
+#> [1] 4 5 6
+#> 
+```

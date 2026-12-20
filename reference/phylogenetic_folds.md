@@ -1,10 +1,11 @@
 # Construct phylogenetic cross-validation folds
 
 Supply `v` or `height` to cut complete-linkage clustering of patristic
-distances. Alternatively, provide explicitly selected nonoverlapping
-clades of a rooted tree. A clade is a tree node number or a character
-vector of all descendant tip labels. Selected clades must cover all
-observed taxa.
+distances. Ties are resolved in tree tip order, so rearranging the rows
+of `data` leaves the clusters unchanged. Alternatively, provide
+explicitly selected nonoverlapping clades of a rooted tree. A clade is a
+tree node number or a character vector of all descendant tip labels.
+Selected clades must cover all observed taxa.
 
 ## Usage
 
@@ -54,3 +55,21 @@ phylogenetic_folds(
 - id:
 
   Optional unique observation identifier column.
+
+## Value
+
+A `naboer_folds` object with one fold per group of observations.
+
+## Examples
+
+``` r
+tree <- ape::read.tree(text = "((a:1,b:1):2,(c:1,d:1):2);")
+x <- data.frame(species = letters[1:4])
+assessment_indices(phylogenetic_folds(x, tree, species, v = 2))
+#> [[1]]
+#> [1] 1 2
+#> 
+#> [[2]]
+#> [1] 3 4
+#> 
+```

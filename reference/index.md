@@ -4,7 +4,7 @@
 
 - [`neighbourhoods()`](https://gavinsimpson.github.io/naboer/reference/neighbourhoods.md)
   [`neighborhoods()`](https://gavinsimpson.github.io/naboer/reference/neighbourhoods.md)
-  : Construct focal-observation neighbourhoods
+  : Leave out one observation and its neighbours
 - [`spatial_window()`](https://gavinsimpson.github.io/naboer/reference/spatial_window.md)
   : Specify a spatial neighbourhood
 - [`temporal_window()`](https://gavinsimpson.github.io/naboer/reference/temporal_window.md)
@@ -14,7 +14,7 @@
 - [`phylogenetic_window()`](https://gavinsimpson.github.io/naboer/reference/phylogenetic_window.md)
   : Specify a phylogenetic neighbourhood
 - [`buffer_folds()`](https://gavinsimpson.github.io/naboer/reference/buffer_folds.md)
-  : Add dependence buffers around fold assessment observations
+  : Leave neighbours of the assessed rows out of training
 
 ## Cross-validation strategies
 
@@ -59,6 +59,8 @@
   : Validate fold membership
 - [`validate_nei()`](https://gavinsimpson.github.io/naboer/reference/validate_nei.md)
   : Validate a packed mgcv neighbourhood structure
+- [`check_reciprocity()`](https://gavinsimpson.github.io/naboer/reference/check_reciprocity.md)
+  : Check whether neighbourhoods are reciprocal
 - [`as_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md)
   [`from_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md)
   : Convert between naboer folds and rsample resamples
@@ -72,4 +74,4 @@
 
 - [`naboer`](https://gavinsimpson.github.io/naboer/reference/naboer-package.md)
   [`naboer-package`](https://gavinsimpson.github.io/naboer/reference/naboer-package.md)
-  : Dependence-aware cross-validation neighbourhoods
+  : Cross-validation for related observations

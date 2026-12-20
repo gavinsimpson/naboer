@@ -1,5 +1,11 @@
 # Storage, diagnostics and performance
 
+Inspect a few folds first. With one million observations, exporting
+every leave-one-out split to rsample would take about 4 TB just for the
+training row numbers. For a fit with mgcv, scoring a sample of 120 folds
+in [`bam()`](https://rdrr.io/pkg/mgcv/man/bam.html) can save time. You
+still export the full set of neighbours.
+
 ``` r
 
 library("naboer")
@@ -18,22 +24,20 @@ if (have_gratia) {
 }
 ```
 
-Fold objects store the observation count and record which rows to assess
-and which to omit from training. The analysis set contains the rows
-available for fitting.
+Fold objects keep the row numbers needed for assessment and omission.
 [`analysis_indices()`](https://gavinsimpson.github.io/naboer/reference/assessment_indices.md)
-returns that set by removing each fold’s omission set from the full set
-of rows.
-
-Keep the observation table separately and use it in the same row order
-when fitting with mgcv. `as_nei(folds, data = model_data)` checks the
-row count if you supply modelling data. Pass the original observations
-to
+returns the remaining rows for fitting. Keep the original table in the
+same order and supply it to
 [`as_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md)
 or
 [`buffer_folds()`](https://gavinsimpson.github.io/naboer/reference/buffer_folds.md).
-With a nested cubble, `fold_data(folds, cube)` unfolds the observations
-in the order used by the fold indices.
+For a nested cubble, `fold_data(folds, cube)` puts the observations in
+the order used by the folds.
+
+When building folds, use `id` to name a column that uniquely identifies
+each observation. Then `as_nei(folds, data = model_data)` can check the
+order of those identifiers. Without that column it checks only the row
+count.
 
 To save memory, a time window can be stored as start and end positions
 in a shared time ordering. Folds with the same set of neighbours can
@@ -79,7 +83,7 @@ nearby measurements are also unavailable.
 
 co2_folds <- neighbourhoods(
   co2_monthly,
-  index = date,
+  id = date, index = date,
   temporal = temporal_window(time_span(3, "months", type = "calendar"))
 )
 ```
@@ -134,6 +138,35 @@ With `ggplot2` loaded, plot observation roles against row numbers with
 `autoplot(co2_folds, folds = 1)`. Add `data = co2_monthly` to plot
 against dates.
 
+## Refit one fold at a time
+
+You can refit a model without keeping a copy of every training set. Here
+we fit a trend and a monthly effect three times. Each fit leaves out the
+target month and its neighbours. We keep only the prediction error for
+the target month.
+
+``` r
+
+chosen <- c(1, 234, 468)
+errors <- vapply(chosen, function(i) {
+  train <- analysis_indices(co2_folds, folds = i)[[1]]
+  test <- assessment_indices(co2_folds, folds = i)[[1]]
+  fit <- lm(concentration ~ year + factor(month), data = co2_monthly[train, ])
+  predicted <- predict(fit, newdata = co2_monthly[test, ])
+  co2_monthly$concentration[test] - predicted
+}, numeric(1))
+tibble(fold = chosen, error_ppm = errors)
+#> # A tibble: 3 × 2
+#>    fold error_ppm
+#>   <dbl>     <dbl>
+#> 1     1      4.09
+#> 2   234     -1.65
+#> 3   468      2.87
+```
+
+These three errors illustrate the calculation. To summarise performance
+over the whole record, repeat it for every target month.
+
 ## Exporting to mgcv
 
 `mgcv` takes a list called `nei`. It contains all the omission and
@@ -164,7 +197,7 @@ changed with the `naboer.max_bytes` option or for one call with
 
 ``` r
 
-co2_nei <- as_nei(co2_folds,
+co2_nei <- as_nei(co2_folds, data = co2_monthly,
   sample = sampled_folds, max_bytes = 100 * 1024^2
 )
 lengths(co2_nei)
@@ -248,14 +281,12 @@ documentation for
 ## Exporting to rsample
 
 [`as_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md)
-takes the original observations and exports the training and assessment
-row numbers for each split. In a leave-one-out design with one million
-rows, every split has 999,999 training rows. The training indices alone
-would require about 4 TB of memory.
-[`as_rset()`](https://gavinsimpson.github.io/naboer/reference/as_rset.md)
-checks its own `max_bytes` limit, which also defaults to 1 GiB. The
-estimate covers the index vectors. The `rsample` split objects and data
-need additional memory.
+exports training and assessment row numbers for each split. With a
+million leave-one-out splits, each has 999,999 training rows. At four
+bytes per row number, the training indices alone take about 4 TB. The
+default `max_bytes` limit of 1 GiB stops this export before allocating
+the vectors. Split objects and observations also take memory. For large
+designs, [refit one fold at a time](#refit-one-fold-at-a-time).
 
 ## Reproducible benchmarks
 

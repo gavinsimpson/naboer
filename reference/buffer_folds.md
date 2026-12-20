@@ -1,4 +1,4 @@
-# Add dependence buffers around fold assessment observations
+# Leave neighbours of the assessed rows out of training
 
 Existing omissions are retained. Only assessment observations define
 buffer centres; buffers do not recursively expand from other omitted
@@ -67,3 +67,19 @@ buffer_folds(
 ## Value
 
 A `naboer_folds` object with expanded omission membership.
+
+## Examples
+
+``` r
+x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))
+f <- buffer_folds(loo_folds(x), x, index = time,
+  temporal = temporal_window(time_span(1)))
+assessment_indices(f, 3)
+#> [[1]]
+#> [1] 3
+#> 
+omission_indices(f, 3)
+#> [[1]]
+#> [1] 2 3 4
+#> 
+```

@@ -4,6 +4,18 @@
 
 ### New features
 
+- Forecast summaries from
+  [`as_tibble()`](https://tibble.tidyverse.org/reference/as_tibble.html)
+  include the actual origin and domain of each fold.
+- Supply `id` to check the order of observations when reusing folds.
+  [`as_nei()`](https://gavinsimpson.github.io/naboer/reference/as_nei.md)
+  checks only the row count if the model data omit the ID column.
+- Use
+  [`check_reciprocity()`](https://gavinsimpson.github.io/naboer/reference/check_reciprocity.md)
+  to count one-way neighbourhood pairs and see examples before
+  interpreting standard errors.
+- Use `view = "time"` in fold plots to see visits to the same location
+  at different times.
 - Added cross-validation folds with separate assessment and omission
   membership, validation, diagnostics, tibble views and plots. Designs
   export complete `nei` structures for mgcv NCV/QNCV, including optional
@@ -35,6 +47,16 @@
 
 ### User visible changes
 
+- A standard installation no longer requires dplyr. Some examples and
+  tests use it when installed.
+- Phylogenetic memory checks include internal nodes and temporary tip
+  matrices. Radius searches use only taxa observed in each domain.
+- Exporting large designs to mgcv now reuses packed row numbers and
+  expands time intervals in batches.
+- Forecasts skip empty stretches of elapsed time and read training rows
+  directly from the stored intervals.
+- Spatial searches check distances in batches and look up nearby sites
+  within each group directly.
 - The minimum supported R version is now 4.4.0.
 - A default installation now includes mgcv for NCV integration, clock
   for calendar windows, blocks and forecasts, and units for distance
@@ -42,6 +64,24 @@
 
 ### Bug fixes
 
+- Reject empty segments and inconsistent sizes in compressed fold
+  indices before they can change exported row numbers.
+- Draw assessed observations last on maps, label spatial axes and keep
+  the requested panel order.
+- Keep the taxon column, cluster count, window settings and history of
+  buffers in the fold design without retaining the tree or observations.
+- Keep resample labels when adding buffers. Build labels from the split
+  identifiers alone, even when a resample includes scores or
+  predictions.
+- Report a scaling error if an extreme predictor would silently
+  disappear from environmental clustering.
+- Reject geocentric coordinates for two-dimensional spatial
+  calculations. Height and measure values are kept in the original data.
+- Resolve tied phylogenetic distances in tree tip order so shuffling
+  observations leaves the same taxa together.
+- Allow for rounding at positive phylogenetic distance and cluster
+  height cut-offs. A cut-off of zero still requires an exact match.
+  Recheck the order of tree edges before calculating distances.
 - On affected mgcv releases, export complete focal designs in
   observation order for covariance calculations. Preserve which folds
   are sampled and omit the sampling field when all folds are selected.
@@ -55,7 +95,8 @@
   both directions, using the distance reported by sf. Fold plots use the
   active geometry column.
 - Keep square grid edges fixed when sites are removed, including when
-  the cell width is a fraction of a unit.
+  the cell width is a fraction of a unit. For points, estimate the
+  memory needed for square grid edges without counting unused polygons.
 - Report an error when a column selection matches nothing. This prevents
   accidental splits within groups or pooling across series and domains.
   [`vfold_folds()`](https://gavinsimpson.github.io/naboer/reference/vfold_folds.md)
@@ -71,5 +112,5 @@
   origin. Retain partial days when mixing elapsed and calendar spans,
   keep valid forecasts after a month-end adjustment, and avoid resolving
   unused times past the data. Account for rounding at elapsed window,
-  block and forecast boundaries, while keeping explicit forecast
-  cut-offs exact.
+  block and forecast boundaries, including subsecond intervals at modern
+  dates. Explicit forecast cut-offs remain exact.

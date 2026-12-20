@@ -71,7 +71,10 @@ original row order.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Supply the original data. The observation count is checked after
-preparation, and the row order is assumed. For cubbles, preparation unfolds
+preparation. If you specified <code>id</code>, the folds store a fingerprint of the
+ordered IDs. Their values, type and order must match when you reuse
+the data. Other columns are not compared. Without <code>id</code>, check the order
+yourself. For cubbles, preparation unfolds
 the observations and attaches their spatial data. If a measurement
 has the same name as the site geometry, the measurement keeps its name
 and the geometry gets a unique name. Use <code>attr(result, "sf_column")</code> to
@@ -79,6 +82,17 @@ find the active geometry column. If other columns share a name but have
 different values, rename one of them before constructing folds.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>time <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">6</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">6</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="neighbourhoods.html">neighbourhoods</a></span><span class="op">(</span><span class="va">x</span>, index <span class="op">=</span> <span class="va">time</span>, temporal <span class="op">=</span> <span class="fu"><a href="temporal_window.html">temporal_window</a></span><span class="op">(</span><span class="fu"><a href="time_span.html">time_span</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">fold_data</span><span class="op">(</span><span class="va">f</span>, <span class="va">x</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="assessment_indices.html">assessment_indices</a></span><span class="op">(</span><span class="va">f</span>, <span class="fl">3</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, <span class="op">]</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 2</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    time     y</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span>     3     2</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

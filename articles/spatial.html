@@ -75,11 +75,11 @@
     
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://gavinsimpson.github.io/naboer/">"naboer"</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://dplyr.tidyverse.org" class="external-link">"dplyr"</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://tibble.tidyverse.org/" class="external-link">"tibble"</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st">"mgcv"</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://r-quantities.github.io/units/" class="external-link">"units"</a></span><span class="op">)</span></span>
 <span></span>
+<span><span class="va">have_ggplot</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"ggplot2"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">have_spatial</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"sf"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">have_cubble</span> <span class="op">&lt;-</span> <span class="va">have_spatial</span> <span class="op">&amp;&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"cubble"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">have_gratia</span> <span class="op">&lt;-</span> <span class="va">have_cubble</span> <span class="op">&amp;&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"gratia"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -88,6 +88,7 @@
 <span>  <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://r-spatial.github.io/sf/" class="external-link">"sf"</a></span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="va">have_cubble</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://dplyr.tidyverse.org" class="external-link">"dplyr"</a></span><span class="op">)</span></span>
 <span>  <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="st"><a href="https://github.com/huizezhang-sherry/cubble" class="external-link">"cubble"</a></span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="va">have_gratia</span><span class="op">)</span> <span class="op">{</span></span>
@@ -143,7 +144,7 @@ to make predictions or how far residual dependence extends.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">weather_window</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/spatial_window.html">spatial_window</a></span><span class="op">(</span><span class="fu"><a href="https://r-quantities.github.io/units/reference/units.html" class="external-link">set_units</a></span><span class="op">(</span><span class="fl">100</span>, <span class="st">"km"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">weather_folds</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/neighbourhoods.html">neighbourhoods</a></span><span class="op">(</span><span class="va">weather_points</span>, spatial <span class="op">=</span> <span class="va">weather_window</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lengths.html" class="external-link">lengths</a></span><span class="op">(</span><span class="fu"><a href="../reference/assessment_indices.html">omission_indices</a></span><span class="op">(</span><span class="va">weather_folds</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">weather_folds</span><span class="op">)</span><span class="op">$</span><span class="va">omission_size</span></span>
 <span><span class="co">#&gt; [1] 1 8</span></span></code></pre></div>
 <p>Fit temperature as a function of elevation and a smooth surface over
 easting and northing. <code><a href="../reference/as_nei.html">as_nei()</a></code> supplies the omitted and
@@ -251,10 +252,12 @@ from every other site, so its fold omits only site <code>c</code>.</p>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> 2                1          2          4        1            0.333</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> 3                1          1          5        0            0.167</span></span></code></pre></div>
 <p>Distance windows use the original geometries, including lines and
-polygons. Supply valid, non-empty geometries with a declared CRS. For
-longitude and latitude, <code>naboer</code> uses the current spherical
-or ellipsoidal distance setting in <code>sf</code>, as selected by
-<code><a href="https://r-spatial.github.io/sf/reference/s2.html" class="external-link">sf_use_s2()</a></code>.</p>
+polygons. Supply valid, non-empty geometries with a declared CRS.
+Distances and grids use horizontal coordinates only. If your data use
+Earth-centred, three-dimensional coordinates, transform them to a
+geographic or projected CRS first. For longitude and latitude,
+<code>naboer</code> uses the current spherical or ellipsoidal distance
+setting in <code>sf</code>, as selected by <code><a href="https://r-spatial.github.io/sf/reference/s2.html" class="external-link">sf_use_s2()</a></code>.</p>
 <p>Distance windows and block assignments use the stored coordinates. If
 you want your design to use rounded locations, round the coordinates
 before constructing the folds. <code><a href="../reference/fold_data.html">fold_data()</a></code> preserves any
@@ -311,7 +314,8 @@ large study area.</p>
 <p>Before creating a grid, <code>naboer</code> checks its estimated
 memory use against the <code>naboer.max_bytes</code> option, which
 defaults to 1 GiB. A larger cell size or a smaller study extent reduces
-the number of cells.</p>
+the number of cells. For points on a square grid, naboer only needs to
+store the edges along each axis.</p>
 </div>
 <div class="section level2">
 <h2 id="repeated-station-observations">Repeated station observations<a class="anchor" aria-label="anchor" href="#repeated-station-observations"></a>
@@ -323,17 +327,28 @@ index.</p>
 <code class="sourceCode R"><span><span class="va">observations</span> <span class="op">&lt;-</span> <span class="va">sites</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">sites</span><span class="op">)</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>, <span class="op">]</span></span>
 <span><span class="va">observations</span><span class="op">$</span><span class="va">date</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2024-01-01"</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0</span><span class="op">:</span><span class="fl">9</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">sites</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Reuse the 200-metre spatial window and add a one-day window on either
-side of the assessment date. With <code>combine = "intersection"</code>,
-a record is omitted from training if it is close in both space and time.
-With <code>combine = "union"</code>, closeness in either dimension is
-sufficient.</p>
+side of the assessment date. Suppose we predict day 5 at site
+<code>b</code> (row 15). With <code>combine = "intersection"</code> we
+leave out days 4 to 6 at sites <code>a</code> and <code>b</code>. With
+<code>combine = "union"</code> we leave out every day at those two
+sites, plus days 4 to 6 at all the other sites.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">day_window</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/temporal_window.html">temporal_window</a></span><span class="op">(</span><span class="fu"><a href="../reference/time_span.html">time_span</a></span><span class="op">(</span><span class="fl">1</span>, <span class="st">"days"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">joint</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/neighbourhoods.html">neighbourhoods</a></span><span class="op">(</span></span>
 <span>  <span class="va">observations</span>,</span>
 <span>  key <span class="op">=</span> <span class="va">site</span>, index <span class="op">=</span> <span class="va">date</span>,</span>
 <span>  spatial <span class="op">=</span> <span class="va">site_window</span>, temporal <span class="op">=</span> <span class="va">day_window</span>, combine <span class="op">=</span> <span class="st">"intersection"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="op">)</span></span>
+<span><span class="va">either</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/neighbourhoods.html">neighbourhoods</a></span><span class="op">(</span></span>
+<span>  <span class="va">observations</span>,</span>
+<span>  key <span class="op">=</span> <span class="va">site</span>, index <span class="op">=</span> <span class="va">date</span>,</span>
+<span>  spatial <span class="op">=</span> <span class="va">site_window</span>, temporal <span class="op">=</span> <span class="va">day_window</span>, combine <span class="op">=</span> <span class="st">"union"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://tibble.tidyverse.org/reference/as_tibble.html" class="external-link">as_tibble</a></span><span class="op">(</span><span class="va">either</span>, folds <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 6</span></span></span>
+<span><span class="co">#&gt;   fold  n_assessment n_omission n_analysis n_buffer omitted_fraction</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> 15               1         32         28       31            0.533</span></span></code></pre></div>
 <p>Inspect an assessment on the first day at site <code>a</code>, the
 fifth day at site <code>b</code> and the last day at site
 <code>f</code>. The folds at the nearby sites <code>a</code> and
@@ -347,6 +362,12 @@ fifth day at site <code>b</code> and the last day at site
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> 1                1          4         56        3           0.066<span style="text-decoration: underline;">7</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> 15               1          6         54        5           0.1   </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> 60               1          2         58        1           0.033<span style="text-decoration: underline;">3</span></span></span></code></pre></div>
+<p>To see all ten visits at each location, put the date on the
+horizontal axis. Locations 1 to 6 correspond to sites <code>a</code> to
+<code>f</code> in order.</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/autoplot.html" class="external-link">autoplot</a></span><span class="op">(</span><span class="va">joint</span>, folds <span class="op">=</span> <span class="fl">15</span>, data <span class="op">=</span> <span class="va">observations</span>, view <span class="op">=</span> <span class="st">"time"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="spatial_files/figure-html/joint-time-plot-1.png" class="r-plt" alt="Day 5 at site b is scored. The other five visits on days 4 to 6 at sites a and b are omitted." width="700"></p>
 <p>Temporal windows can span stations by default. Use
 <code>within = "key"</code> to limit the temporal window to each
 station, or <code>.by</code> if both spatial and temporal windows should
@@ -371,7 +392,7 @@ locations.</p>
 <p>Keep the records from 12 to 18 January 2018 at the stations used in
 the spatial fit. The model uses <code>day</code> to track time within
 the week.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">station_locations</span> <span class="op">&lt;-</span> <span class="va">weather_points</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"elev"</span>, <span class="st">"east_km"</span>, <span class="st">"north_km"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">daily_temperatures</span> <span class="op">&lt;-</span> <span class="va">historical_tmax</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://huizezhang-sherry.github.io/cubble/reference/face.html" class="external-link">face_temporal</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -384,7 +405,7 @@ the week.</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>day <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">date</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">date</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Use each station’s <code>id</code> to link the daily measurements to
 the projected locations. Set <code>date</code> as the time index.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cube</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://huizezhang-sherry.github.io/cubble/reference/cubble-class.html" class="external-link">make_cubble</a></span><span class="op">(</span></span>
 <span>  spatial <span class="op">=</span> <span class="va">station_locations</span>, temporal <span class="op">=</span> <span class="va">daily_temperatures</span>,</span>
 <span>  key <span class="op">=</span> <span class="va">id</span>, index <span class="op">=</span> <span class="va">date</span></span>
@@ -392,7 +413,7 @@ the projected locations. Set <code>date</code> as the time index.</p>
 <p><code><a href="../reference/neighbourhoods.html">neighbourhoods()</a></code> reads the key and index from the
 cubble. Each fold omits measurements within 100 km and within one day of
 the target, then scores the target measurement alone.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cube_folds</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/neighbourhoods.html">neighbourhoods</a></span><span class="op">(</span></span>
 <span>  <span class="va">cube</span>, spatial <span class="op">=</span> <span class="va">weather_window</span>, temporal <span class="op">=</span> <span class="va">day_window</span>,</span>
 <span>  combine <span class="op">=</span> <span class="st">"intersection"</span></span>
@@ -403,7 +424,7 @@ same elevation and spatial terms as before, plus a smooth for changes in
 temperature over the week across the region. Use the joint
 neighbourhoods to select smoothness for the spatial surface and the time
 trend.</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cube_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fold_data.html">fold_data</a></span><span class="op">(</span><span class="va">cube_folds</span>, <span class="va">cube</span><span class="op">)</span></span>
 <span><span class="va">cube_nei</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_nei.html">as_nei</a></span><span class="op">(</span><span class="va">cube_folds</span><span class="op">)</span></span>
 <span><span class="va">cube_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/mgcv/man/gam.html" class="external-link">gam</a></span><span class="op">(</span></span>
@@ -412,7 +433,7 @@ trend.</p>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Use <code><a href="https://gavinsimpson.github.io/gratia/reference/edf.html" class="external-link">edf()</a></code> to see how much flexibility the fit assigns to
 the spatial surface and to the change across days.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://gavinsimpson.github.io/gratia/reference/edf.html" class="external-link">edf</a></span><span class="op">(</span><span class="va">cube_fit</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 2 × 2</span></span></span>
 <span><span class="co">#&gt;   .smooth              .edf</span></span>
