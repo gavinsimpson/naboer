@@ -85,7 +85,48 @@ location_scale <- function(model, nei = paired(80), method = "QNCV", gamma = 1, 
   score(m, method)
 }
 
+# Check covariance separately from smoothness selection. All these fits use
+# the same observations and neighbourhoods, in different orders.
+compare_gaussian <- function(a, b) {
+  stopifnot(abs(score(a, a$method) - score(b, a$method)) < 1e-7,
+            max(abs(fitted(a) - fitted(b))) < 1e-7)
+  delta <- max(abs(a$Vp - b$Vp))
+  if (delta >= 1e-7) stop(sprintf("covariance changed by %.6g", delta))
+  se <- function(m) predict(m, se.fit = TRUE)$se.fit
+  stopifnot(max(abs(se(a) - se(b))) < 1e-7)
+}
+
+i <- 1:80
+gaussian_data <- data.frame(x = i, y = sin(i / 8) + 0.2 * cos(1.7 * i))
+fit_gam <- function(rows, method, shift = 0) {
+  gam(y ~ s(x, k = 8), data = gaussian_data, method = method,
+      offset = rep(shift, 80), nei = adjacent(rows))
+}
+
 results <- c(
+  check("Gaussian gam fold order and covariance", {
+    for (method in c("NCV", "QNCV")) {
+      compare_gaussian(fit_gam(i, method), fit_gam(rev(i), method))
+    }
+  }),
+  check("Gaussian gam covariance with a constant offset", {
+    for (method in c("NCV", "QNCV")) {
+      compare_gaussian(fit_gam(i, method), fit_gam(i, method, 2))
+    }
+  }),
+  check("discrete bam fold order and sampling", {
+    fit_bam <- function(rows, sample = NULL) {
+      nei <- adjacent(rows)
+      nei$sample <- sample
+      bam(y ~ s(x, k = 8), data = gaussian_data, method = "NCV",
+          nei = nei, discrete = TRUE, nthreads = 1)
+    }
+    all_folds <- fit_bam(i)
+    compare_gaussian(all_folds, fit_bam(rev(i)))
+    compare_gaussian(all_folds, fit_bam(i, rev(i)))
+    selected <- seq(1L, 80L, by = 3L)
+    compare_gaussian(fit_bam(i, selected), fit_bam(rev(i), match(selected, rev(i))))
+  }),
   check("gaulss QNCV fold order and gradient", check_order()),
   check("gaulss QNCV with a location offset", {
     shifted <- list(w ~ s(x, k = 6) + offset(z), ~ 1)
