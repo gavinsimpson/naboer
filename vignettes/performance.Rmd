@@ -197,6 +197,21 @@ co2_fit <- bam(
 )
 ```
 
+Before using the standard errors, check that they are finite and look
+at the smallest eigenvalue of the coefficient covariance matrix. A tiny
+negative value relative to the largest eigenvalue can arise from rounding.
+If the smallest value is clearly negative, or any standard errors are
+missing or infinite, avoid using the resulting intervals.
+
+```{r check-co2-uncertainty}
+se <- predict(co2_fit, se.fit = TRUE)$se.fit
+all(is.finite(se))
+range(eigen(vcov(co2_fit), symmetric = TRUE, only.values = TRUE)$values)
+```
+
+This model has few coefficients. Computing all the eigenvalues can be
+expensive for a model with many coefficients.
+
 Use gratia's `add_fitted()` to put the fitted concentrations alongside the
 observations.
 

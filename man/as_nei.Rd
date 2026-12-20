@@ -23,13 +23,13 @@ fold numbers. A single number always means a count.}
 mgcv's default. To request raw jackknife covariance with \code{TRUE}, each
 observation must be assessed once, in a fold that scores it alone.}
 
-\item{max_bytes}{Maximum estimated packed output size in bytes; defaults to
+\item{max_bytes}{Maximum estimated packed output size in bytes. Defaults to
 option \code{naboer.max_bytes}, or 1 GiB. Use \code{Inf} to disable the memory guard.}
 
 \item{data}{Optional modelling data. If the folds specify \code{id} and that
 column is present, check the ordered IDs. Otherwise check only the
-number of rows. Supply the data
-in the observation order used to build the folds. For cubbles, use the
+number of rows. Supply the data in the order used to build the folds.
+For cubbles, use the
 unfolded observations returned by \code{\link[=fold_data]{fold_data()}}.}
 
 \item{target}{The default (\code{NULL}) and \code{"bam"} both limit the number of
@@ -53,8 +53,8 @@ On some mgcv versions the order can affect standard errors or the
 smoothness chosen by QNCV in a location-scale model. Export preserves
 the order of grouped, partial and repeated assessments.
 
-Selecting all folds is the same as leaving \code{sample} unset. Export omits
-the field in that case, even if you supply the folds in a different order.
+If you select every fold, export omits \code{sample}. This avoids asking
+\code{bam()} to reshuffle the folds when it already has the full set.
 
 With mgcv 1.9-4, supply at least two explicit fold numbers to sample
 when a fold leaves out several rows. From 1.9-5 you can also give the
@@ -65,12 +65,15 @@ The adjustment for dependence assumes each observation has a fold of
 its own, neighbours are reciprocal and residual correlation beyond the
 neighbourhood is negligible. Use \code{\link[=check_reciprocity]{check_reciprocity()}} to check pairs.
 One-way neighbours can still be useful for choosing smoothness.
+
 In \code{gam()}, \code{jackknife = FALSE} selects standard Bayesian covariance,
 which does not account for residual dependence. With mgcv 1.9-5 the
-default adjustment can count an offset twice. In discrete \code{bam()}, check
-that prediction standard errors are finite and the covariance matrix has
-no substantially negative eigenvalues. Sampling just one fold can give a
-warning when mgcv takes the maximum of an empty vector.
+default adjustment can count an offset twice. The jackknife setting
+has no effect on \code{bam()}. Even with reciprocal neighbours, check that
+prediction standard errors from discrete \code{bam()} are finite and the
+covariance matrix has no substantially negative eigenvalues.
+With mgcv 1.9-5 sampling just one fold can also give a warning about
+the maximum of an empty vector.
 }
 \examples{
 x <- data.frame(time = 1:6, y = c(1, 3, 2, 4, 6, 5))

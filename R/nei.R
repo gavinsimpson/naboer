@@ -11,8 +11,8 @@
 #' smoothness chosen by QNCV in a location-scale model. Export preserves
 #' the order of grouped, partial and repeated assessments.
 #'
-#' Selecting all folds is the same as leaving `sample` unset. Export omits
-#' the field in that case, even if you supply the folds in a different order.
+#' If you select every fold, export omits `sample`. This avoids asking
+#' `bam()` to reshuffle the folds when it already has the full set.
 #'
 #' With mgcv 1.9-4, supply at least two explicit fold numbers to sample
 #' when a fold leaves out several rows. From 1.9-5 you can also give the
@@ -23,24 +23,27 @@
 #' its own, neighbours are reciprocal and residual correlation beyond the
 #' neighbourhood is negligible. Use [check_reciprocity()] to check pairs.
 #' One-way neighbours can still be useful for choosing smoothness.
+#'
 #' In `gam()`, `jackknife = FALSE` selects standard Bayesian covariance,
 #' which does not account for residual dependence. With mgcv 1.9-5 the
-#' default adjustment can count an offset twice. In discrete `bam()`, check
-#' that prediction standard errors are finite and the covariance matrix has
-#' no substantially negative eigenvalues. Sampling just one fold can give a
-#' warning when mgcv takes the maximum of an empty vector.
+#' default adjustment can count an offset twice. The jackknife setting
+#' has no effect on `bam()`. Even with reciprocal neighbours, check that
+#' prediction standard errors from discrete `bam()` are finite and the
+#' covariance matrix has no substantially negative eigenvalues.
+#' With mgcv 1.9-5 sampling just one fold can also give a warning about
+#' the maximum of an empty vector.
 #' @param x A `naboer_folds` object.
 #' @param sample For `bam()`, give a positive count or a vector of input
 #'   fold numbers. A single number always means a count.
 #' @param jackknife Covariance setting for `gam()`. Leave it at `NULL` to use
 #'   mgcv's default. To request raw jackknife covariance with `TRUE`, each
 #'   observation must be assessed once, in a fold that scores it alone.
-#' @param max_bytes Maximum estimated packed output size in bytes; defaults to
+#' @param max_bytes Maximum estimated packed output size in bytes. Defaults to
 #'   option `naboer.max_bytes`, or 1 GiB. Use `Inf` to disable the memory guard.
 #' @param data Optional modelling data. If the folds specify `id` and that
 #'   column is present, check the ordered IDs. Otherwise check only the
-#'   number of rows. Supply the data
-#'   in the observation order used to build the folds. For cubbles, use the
+#'   number of rows. Supply the data in the order used to build the folds.
+#'   For cubbles, use the
 #'   unfolded observations returned by [fold_data()].
 #' @param target The default (`NULL`) and `"bam"` both limit the number of
 #'   folds scored after sampling to the number of observations. Set

@@ -227,6 +227,23 @@ Without an explicit `id`, `as_nei(folds, data = x)` checks only the row
 count. You need at least two folds to fit with mgcv. For a single fold,
 use the row numbers to fit and score the model yourself.
 
+### Fold order and smoothness
+
+When each observation is assessed once in a fold of its own, `as_nei()`
+puts the folds in data row order and updates any sample indices. In
+mgcv 1.9-5, changing the order can change the standard errors. The
+development version we tested (SVN r8687) fixed that problem. A separate
+issue can still change the smoothness chosen by QNCV in a Gaussian
+location-scale model (`gaulss()`) when `gamma` differs from 1.
+
+For grouped, partial or repeated assessments, `as_nei()` keeps the supplied
+fold order. If you use `gaulss()` with one of these designs, check that
+reordering whole folds leaves the score and fitted model unchanged.
+We also found problems with offsets and models with one smoothing
+parameter in `gaulss()`. For a Tweedie model using `tw()`, NCV failed
+with `gamma = 1.2`. These examples depend on the model and the version
+of mgcv. Checking the fold indices alone cannot detect them.
+
 ### Sample folds in bam
 
 `bam()` supports NCV with `discrete = TRUE`. To choose smoothness with a
@@ -264,13 +281,6 @@ month <- time_span(1, "months", "calendar")
 check_reciprocity(neighbourhoods(dates, index = day, temporal = temporal_window(month)))
 ```
 
-When each observation is assessed once in a fold of its own, `as_nei()`
-puts the folds in data row order and updates any sample indices. In some
-versions of mgcv, changing the order can change the standard errors.
-It can also change the smoothness chosen by QNCV for a location-scale
-model such as `gaulss()` with `gamma` different from 1. For grouped,
-partial or repeated assessments, `as_nei()` keeps the supplied fold order.
-
 To request raw jackknife covariance in `gam()` with `jackknife = TRUE`,
 assess each observation once in a fold that scores it alone. The fold
 can still omit neighbours.
@@ -278,10 +288,13 @@ can still omit neighbours.
 In mgcv 1.9-5, the default dependence-adjusted covariance in `gam()` can count
 a model offset twice.
 Use `as_nei(folds, jackknife = FALSE)` if standard Bayesian covariance is
-appropriate for your model. For discrete `bam()` in that release, check that
-prediction standard errors are finite and that the covariance matrix has no
-substantially negative eigenvalues. A sample of one fold can also trigger a
-warning about taking a maximum over an empty set.
+appropriate for your model. This setting has no effect on `bam()`.
+
+In discrete `bam()`, even reciprocal neighbourhoods can give a covariance
+matrix with negative eigenvalues and missing prediction standard errors.
+The [Mauna Loa example](performance.html#fitting-with-sampled-neighbourhoods)
+shows how to check both. In mgcv 1.9-5 a sample of one fold can also
+trigger a warning about taking a maximum over an empty set.
 
 `bam()` applies NCV to a penalised linear approximation of the model. An exact
 non-Gaussian refit uses the full loss function. The implementation in `bam()` is
