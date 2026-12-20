@@ -60,13 +60,37 @@ jobs:
         run: testthat::test_local(filter = "core|minimal")
         shell: Rscript {0}
 
+  mgcv-versions:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.matrix.outputs.versions }}
+    steps:
+      - uses: r-lib/actions/setup-r@v2
+      - name: Select mgcv releases available on CRAN and the SVN snapshot
+        id: matrix
+        shell: Rscript {0}
+        run: |
+          packages <- available.packages(repos = "https://cloud.r-project.org",
+                                         type = "source", filters = list())
+          if (!"mgcv" %in% rownames(packages)) stop("No mgcv entry in the CRAN index.")
+          versions <- c("1.9-4", "1.9-5")
+          if (package_version(packages["mgcv", "Version"]) >= "1.9-6") {
+            versions <- c(versions, "1.9-6")
+          } else {
+            cat("CRAN has yet to publish mgcv 1.9-6. Its release tests are pending.\n",
+                file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE)
+          }
+          cat('versions=["', paste(c(versions, "SVN"), collapse = '","'), '"]\n',
+              sep = "", file = Sys.getenv("GITHUB_OUTPUT"), append = TRUE)
+
   mgcv:
     name: mgcv ${{ matrix.version }}
+    needs: mgcv-versions
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        version: ['1.9-4', '1.9-7']
+        version: ${{ fromJSON(needs.mgcv-versions.outputs.versions) }}
     env:
       MGCV_VERSION: ${{ matrix.version }}
     steps:
@@ -78,26 +102,46 @@ jobs:
           extra-packages: |
             any::testthat
             any::remotes
-      - name: Install the requested mgcv release when available
-        id: install
+      - name: Put the test library ahead of the recommended packages
+        run: |
+          mkdir "$RUNNER_TEMP/mgcv-library"
+          echo "R_LIBS=$RUNNER_TEMP/mgcv-library${R_LIBS:+:$R_LIBS}" >> "$GITHUB_ENV"
+      - name: Install the requested mgcv release
+        if: matrix.version != 'SVN'
+        shell: Rscript {0}
+        run: |
+          remotes::install_version("mgcv", version = Sys.getenv("MGCV_VERSION"),
+                                   lib = .libPaths()[1], repos = "https://cloud.r-project.org",
+                                   dependencies = FALSE, upgrade = "never", force = TRUE)
+      - name: Build mgcv from the current SVN revision
+        if: matrix.version == 'SVN'
+        run: |
+          if ! command -v svn >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends subversion
+          fi
+          url=https://svn.r-project.org/R-packages/trunk/mgcv/
+          revision=$(svn info --non-interactive --show-item revision "$url")
+          echo "Testing mgcv SVN r$revision" | tee -a "$GITHUB_STEP_SUMMARY"
+          svn export --non-interactive -q -r "$revision" "$url" "$RUNNER_TEMP/mgcv"
+          R CMD INSTALL --library="$RUNNER_TEMP/mgcv-library" "$RUNNER_TEMP/mgcv"
+      - name: Check NCV scores, sampling and covariance
         shell: Rscript {0}
         run: |
           target <- Sys.getenv("MGCV_VERSION")
-          repo <- "https://cloud.r-project.org"
-          current <- available.packages(repos = repo, type = "source", filters = list())["mgcv", "Version"]
-          if (package_version(current) < target) {
-            message("::notice::mgcv ", target, " has not been released on CRAN yet.")
-            cat("pending=true\n", file = Sys.getenv("GITHUB_OUTPUT"), append = TRUE)
-          } else {
-            remotes::install_version("mgcv", version = target, repos = repo,
-                                     dependencies = FALSE, upgrade = "never")
-          }
-      - name: Check NCV scores, sampling and covariance
-        if: steps.install.outputs.pending != 'true'
-        shell: Rscript {0}
-        run: |
-          stopifnot(packageVersion("mgcv") == Sys.getenv("MGCV_VERSION"))
+          expected <- file.path(Sys.getenv("RUNNER_TEMP"), "mgcv-library", "mgcv")
+          stopifnot(find.package("mgcv") == normalizePath(expected, mustWork = TRUE))
+          message("Testing mgcv ", packageVersion("mgcv"), " from ", find.package("mgcv"))
+          if (target != "SVN") stopifnot(packageVersion("mgcv") == target)
           testthat::test_local(filter = "core|mgcv|minimal", stop_on_failure = TRUE)
+      - name: Report upstream NCV checks
+        if: matrix.version == 'SVN' || matrix.version == '1.9-6'
+        shell: bash
+        run: |
+          echo "### Upstream NCV checks for mgcv $MGCV_VERSION (informational)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          Rscript --vanilla tools/check-mgcv-upstream.R | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
   release-check:
     if: github.event_name == 'workflow_dispatch'
